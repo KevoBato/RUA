@@ -48,7 +48,7 @@ icons; that is the next step.
 
 ## Not verified yet
 
-- Nothing here has been compiled or run against a real RetroBat 8.x install.
+- The core compiles and `cargo test` passes, but nothing has run against a real RetroBat 8.x install.
 - The `%HOME%\..\roms\<system>` paths in the generated `es_systems_rua.cfg` assume
   RetroBat's `%HOME%` is its `emulationstation` folder: check that on a real install.
 - The original spec this was written to (`UA_Spec.md`, v0.1.1-draft) is not in the repo.
