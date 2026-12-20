@@ -1,9 +1,14 @@
 # RetroBat Unofficial Add-ons (RUA)
 
 An add-on manager for [RetroBat](https://www.retrobat.org/) on Windows: it installs
-extra emulators and tools from manifests, with SHA-256 checks, update-safe
-paths and rollback. Early scaffold: the Rust core is written, and the Tauri desktop
-app around it is not wired up yet.
+emulators RetroBat doesn't ship, from their official releases, into the places
+RetroBat expects, and updates and uninstalls them. Add-ons so far: **Switch**
+(Eden and Ryujinx for RetroBat's own Switch system) and **Switch 2** (a system
+of its own with Eglantine and Lichii).
+
+**Download:** [RUA 0.1.0 (pre-release)](https://github.com/KevoBato/RUA/releases/tag/v0.1.0),
+`RUA-portable-0.1.0.zip`. A pre-release: tested in RetroBat 8.4.1, not yet with
+real keys, firmware and games.
 
 ## Using RUA
 
