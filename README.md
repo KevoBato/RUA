@@ -2,10 +2,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/rua-logo-tile.png">
-  <img src="assets/rua-logo.png" alt="RUA logo: a bat flying out of a shopping bag" width="200" height="200">
+  <img src="assets/rua-logo.png" alt="RUA logo: a bat flying out of a shopping bag" width="160" height="160">
 </picture>
 
-# RetroBat Unofficial Add-ons
+<img src="assets/rua-wordmark.png" alt="RetroBat Unofficial Add-ons" width="420">
 
 **The Bats Out Of The Bag!**
 
