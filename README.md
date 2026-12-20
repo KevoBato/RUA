@@ -1,14 +1,41 @@
-# RetroBat Unofficial Add-ons (RUA)
+<div align="center">
+
+<img src="ui/logo.png" alt="RUA logo" width="128" height="128">
+
+# RetroBat Unofficial Add-ons
+
+**The emulators RetroBat doesn't ship, installed the way RetroBat expects.**
+
+[![Latest release](https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&label=latest&color=ff8a2b)](https://github.com/KevoBato/RUA/releases)
+[![Downloads](https://img.shields.io/github/downloads/KevoBato/RUA/total?color=ff8a2b)](https://github.com/KevoBato/RUA/releases)
+![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-2a1200)
+![RetroBat 8.x](https://img.shields.io/badge/RetroBat-8.x-2a1200)
+![Built with Tauri and Rust](https://img.shields.io/badge/built%20with-Tauri%20%2B%20Rust-2a1200)
+
+<a href="https://github.com/KevoBato/RUA/releases"><img src="https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&style=for-the-badge&logo=windows&logoColor=white&label=Download%20RUA&color=ff8a2b" alt="Download RUA" height="48"></a>
+
+<sub>Opens the newest release: grab <code>RUA-portable-&lt;version&gt;.zip</code> and unzip it into your RetroBat folder.<br>
+Portable, nothing to install, and from 0.1.2 on RUA updates itself.</sub>
+
+[Using RUA](#using-rua) · [The add-ons](#the-add-ons) · [Keys and firmware](#keys-and-firmware) · [Building](#building) · [Checked, and not yet](#checked-and-not-yet)
+
+</div>
+
+---
 
 An add-on manager for [RetroBat](https://www.retrobat.org/) on Windows: it installs
 emulators RetroBat doesn't ship, from their official releases, into the places
-RetroBat expects, and updates and uninstalls them. Add-ons so far: **Switch**
-(Eden and Ryujinx for RetroBat's own Switch system) and **Switch 2** (a system
-of its own with Eglantine and Lichii).
+RetroBat expects, and updates and uninstalls them.
 
-**Download:** [RUA 0.1.2 (pre-release)](https://github.com/KevoBato/RUA/releases/tag/v0.1.2),
-`RUA-portable-0.1.2.zip`. A pre-release: tested in RetroBat 8.4.1, not yet with
-real keys, firmware and games. From 0.1.2 on, RUA updates itself.
+| Add-on | What you get | Emulators |
+| --- | --- | --- |
+| **Switch** | Fills RetroBat's own Switch system | [Eden](https://eden-emu.dev), [Ryujinx](https://ryujinx.app) |
+| **Switch 2** | A system of its own | [Eglantine](https://github.com/Eglantine-Community/Eglantine), [Lichii](https://github.com/zortos293/lichii) |
+
+> [!NOTE]
+> RUA is a pre-release: tested in RetroBat 8.4.1, not yet with real keys,
+> firmware and games. RUA never ships BIOS, firmware, keys or games; you supply
+> your own.
 
 ## Using RUA
 
