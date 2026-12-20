@@ -398,10 +398,7 @@ function homePage() {
         el("h1", { class: "hero-title" }, featured.name),
         el("p", { class: "hero-desc" }, featured.description || featured.warnings[0] || ""),
         el("div", { class: "hero-actions" },
-          el("button", {
-            class: "btn primary big", type: "button",
-            on: { click: () => go({ page: "addon", id: featured.id, tab: "plan" }) },
-          }, icon("plan"), "Preview install"),
+          heroInstallButton(featured),
           el("button", {
             class: "btn big", type: "button",
             on: { click: () => go({ page: "addon", id: featured.id, tab: "overview" }) },
@@ -529,7 +526,7 @@ function addonPage(route) {
   const facts = [
     ["Version", m.version],
     ["Status", cap(m.status)],
-    ["Category", `${CATEGORY[m.category]} · ${m.subcategory}`],
+    ["Category", `${CATEGORY[m.category]} · ${cap(m.subcategory)}`],
     ["System", m.retrobat.systemId],
     ["Emulators", m.retrobat.emulators.map((e) => e.name).join(", ")],
     ["ROM types", m.retrobat.romExtensions.join(" ")],
@@ -544,19 +541,39 @@ function addonPage(route) {
   return [hero, tabs, el("div", { class: "detail-body" }, left, right)];
 }
 
-function installButton(m, setTab) {
-  const busy = state.job && !state.job.done;
-  const mine = busy && state.job.id === m.id;
+// Home's featured add-on: the same Install / Update / Reinstall as its page,
+// which it opens so the progress shows there
+function heroInstallButton(m) {
   if (!state.retrobatOk) {
     return el("button", { class: "btn primary big", type: "button", on: { click: () => go({ page: "settings" }) } },
       icon("folder"), "Connect RetroBat");
   }
+  const { busy, label } = installState(m);
+  return el("button", {
+    class: "btn primary big", type: "button", disabled: busy,
+    on: { click: () => { go({ page: "addon", id: m.id, tab: "overview" }); startInstall(m); } },
+  }, icon("download"), label);
+}
+
+// What the main button says for an add-on: Install, Update or Reinstall
+function installState(m) {
+  const busy = state.job && !state.job.done;
+  const mine = busy && state.job.id === m.id;
   const have = state.installed.get(m.id);
   if (have) checkUpdates(m);
   const u = state.updates.get(m.id);
   const update = have && u && u !== "checking" && u.updateAvailable;
   const label = mine ? (state.job.kind === "uninstall" ? "Uninstalling…" : "Installing…")
     : !have ? "Install" : update ? "Update" : "Reinstall";
+  return { busy, have, u, update, label };
+}
+
+function installButton(m, setTab) {
+  if (!state.retrobatOk) {
+    return el("button", { class: "btn primary big", type: "button", on: { click: () => go({ page: "settings" }) } },
+      icon("folder"), "Connect RetroBat");
+  }
+  const { busy, have, u, update, label } = installState(m);
   const status = !have ? null
     : u === "checking" || !u ? "Checking for updates…"
     : u.error ? `Couldn't check for updates: ${u.error}`
