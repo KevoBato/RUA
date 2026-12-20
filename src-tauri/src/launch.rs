@@ -97,6 +97,36 @@ pub fn parse_args(args: &[String]) -> Result<(String, String, String), LaunchErr
     }
 }
 
+/// The file to give the emulator for `rom`. A game can be an unpacked folder,
+/// which ES lists as one game:
+/// - PS5 (`Some Game.ps5`): its `eboot.bin`, or `sce_module\eboot.bin`;
+/// - Switch 2 (`Mario Kart World.sw2\base\exefs`, `romfs`): its
+///   `exefs\main`, and the emulator finds `romfs` next to `exefs`.
+/// Anything else is passed as it is.
+pub fn game_file(rom: &str) -> String {
+    let dir = std::path::Path::new(rom);
+    if !dir.is_dir() {
+        return rom.to_string();
+    }
+    let main = |d: PathBuf| d.join("exefs").join("main");
+    let mut candidates = vec![
+        dir.join("eboot.bin"),
+        dir.join("sce_module").join("eboot.bin"),
+        main(dir.to_path_buf()),
+        main(dir.join("base")),
+    ];
+    if let Ok(entries) = fs::read_dir(dir) {
+        let mut subdirs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        subdirs.sort();
+        candidates.extend(subdirs.into_iter().map(main));
+    }
+    candidates
+        .into_iter()
+        .find(|m| m.is_file())
+        .map(|m| m.display().to_string())
+        .unwrap_or_else(|| rom.to_string())
+}
+
 /// Works out what to run for `rom` with `emulator` (the default when empty
 /// or not in the table, such as an emulator an update removed).
 pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -> Result<Launch, LaunchError> {
@@ -153,7 +183,10 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
     Ok(Launch {
         emulator_id: entry.id.clone(),
         program: working_dir.join(&entry.executable),
-        args: entry.args.iter().map(|a| a.replace(ROM_ARG, rom)).collect(),
+        args: {
+            let game = game_file(rom);
+            entry.args.iter().map(|a| a.replace(ROM_ARG, &game)).collect()
+        },
         working_dir,
         data_dir: entry.data_dir.as_ref().map(|d| paths.rel(&format!("{}/{d}", entry.emulator_dir))),
         data_subdirs: entry
@@ -496,5 +529,37 @@ mod tests {
         assert_eq!(parse_args(&s(&["switch2", "lichii", "g.xci"])).unwrap().1, "lichii");
         assert_eq!(parse_args(&s(&["switch2", "g.xci"])).unwrap().1, "");
         assert!(parse_args(&s(&["switch2"])).is_err());
+    }
+
+    #[test]
+    fn unpacked_games_start_from_exefs_main() {
+        let d = std::env::temp_dir().join(format!("rua-unpacked-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let game = d.join("Some Game.sw2");
+        fs::create_dir_all(game.join("base").join("exefs")).unwrap();
+        fs::create_dir_all(game.join("base").join("romfs")).unwrap();
+        fs::write(game.join("base").join("exefs").join("main"), "m").unwrap();
+        let main = game.join("base").join("exefs").join("main").display().to_string();
+        assert_eq!(game_file(&game.display().to_string()), main);
+
+        let flat = d.join("Flat.sw2");
+        fs::create_dir_all(flat.join("exefs")).unwrap();
+        fs::write(flat.join("exefs").join("main"), "m").unwrap();
+        assert_eq!(game_file(&flat.display().to_string()), flat.join("exefs").join("main").display().to_string());
+
+        let ps5 = d.join("Some Game.ps5");
+        fs::create_dir_all(ps5.join("sce_module")).unwrap();
+        fs::write(ps5.join("sce_module").join("eboot.bin"), "e").unwrap();
+        assert_eq!(game_file(&ps5.display().to_string()), ps5.join("sce_module").join("eboot.bin").display().to_string());
+        fs::write(ps5.join("eboot.bin"), "e").unwrap();
+        assert_eq!(game_file(&ps5.display().to_string()), ps5.join("eboot.bin").display().to_string());
+
+        let file = d.join("Game.xci");
+        fs::write(&file, "x").unwrap();
+        assert_eq!(game_file(&file.display().to_string()), file.display().to_string());
+        let empty = d.join("Empty.sw2");
+        fs::create_dir_all(&empty).unwrap();
+        assert_eq!(game_file(&empty.display().to_string()), empty.display().to_string());
+        fs::remove_dir_all(&d).ok();
     }
 }

@@ -29,6 +29,7 @@ RetroBat expects, and updates and uninstalls them.
 | --- | --- | --- |
 | **Switch** | Fills RetroBat's own Switch system | [Eden](https://eden-emu.dev), [Ryujinx](https://ryujinx.app) |
 | **Switch 2** | A system of its own | [Eglantine](https://github.com/Eglantine-Community/Eglantine), [Lichii](https://github.com/zortos293/lichii) |
+| **PS5** | A system of its own (very early emulation) | [KytyPS5](https://github.com/KytyPS5/KytyPS5) |
 
 > [!NOTE]
 > RUA is a pre-release: tested in RetroBat 8.4.1, not yet with real keys,
@@ -192,7 +193,16 @@ own systems (Switch) need nothing reloaded.
   Sudachi and yuzu, the system's other emulators, have no official downloads
   left (Citron Neo's GitHub was taken down in November 2026; the others ended).
 - **Switch 2** (`manifests/switch2.manifest.json`) adds a `switch2` system of
-  RUA's own with Eglantine and Lichii.
+  RUA's own with Eglantine and Lichii. Games are `.nsp`, `.xci` or `.nsz` files,
+  or unpacked folders whose name ends in `.sw2` (`Mario Kart World.sw2\base\
+  exefs`, `romfs`): RUA starts the emulator with the folder's `exefs\main`.
+- **PS5** (`manifests/ps5.manifest.json`) adds a `ps5` system with
+  [KytyPS5](https://github.com/KytyPS5/KytyPS5) from its official GitHub
+  releases. KytyPS5 plays dumped PKGs unpacked into a folder ending in `.ps5`
+  (as RetroBat's PS4 system uses `.ps4`, and as the Batocera add-on installer
+  does); RUA starts `kyty_emulator.exe --game <folder>\eboot.bin --fullscreen`
+  (or `sce_module\eboot.bin`). It needs no BIOS. Its `_SaveData`, `_Trophies`
+  and `_DownloadData` folders are kept through updates.
 
 ## Installing, updating, uninstalling
 

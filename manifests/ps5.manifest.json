@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0",
+  "id": "ps5",
+  "name": "PS5",
+  "category": "emulators",
+  "subcategory": "sony",
+  "version": "0.1.0",
+  "status": "experimental",
+  "description": "PlayStation 5 for RetroBat, set up as its own system with its own ROM folder. RUA downloads KytyPS5 from its official GitHub releases. Each game is a dumped PKG unpacked into a folder whose name ends in .ps5, such as roms\\ps5\\Some Game.ps5, the way RetroBat's PS4 system uses .ps4 folders; RUA starts KytyPS5 with the game's eboot.bin.",
+  "retrobat": {
+    "systemId": "ps5",
+    "romExtensions": [
+      ".ps5"
+    ],
+    "requiresBios": false,
+    "biosHints": [],
+    "emulators": [
+      {
+        "id": "kytyps5",
+        "name": "KytyPS5",
+        "version": "latest",
+        "source": {
+          "type": "github-release",
+          "repo": "KytyPS5/KytyPS5",
+          "asset": "KytyPS5-*-Windows-x64.zip",
+          "prerelease": false
+        },
+        "emulatorDir": "emulators/kytyps5",
+        "executable": "kyty_emulator.exe",
+        "args": [
+          "--game",
+          "{rom}",
+          "--fullscreen"
+        ],
+        "keep": [
+          "_SaveData",
+          "_Trophies",
+          "_DownloadData"
+        ]
+      }
+    ]
+  },
+  "requirements": {
+    "os": "windows-x64",
+    "minRamGb": 16,
+    "minVramGb": 8
+  },
+  "warnings": [
+    "Very early emulation: few PS5 games get past their menus, and many don't start at all.",
+    "Bring your own dumped games: unpack each PKG into a folder ending in .ps5 in RetroBat\\roms\\ps5. KytyPS5 needs no BIOS or firmware.",
+    "Only download KytyPS5 from github.com/KytyPS5/KytyPS5: other \"PS5 emulator\" sites and repos are often fakes or malware."
+  ]
+}

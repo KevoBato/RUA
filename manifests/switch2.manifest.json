@@ -12,7 +12,8 @@
     "romExtensions": [
       ".nsp",
       ".xci",
-      ".nsz"
+      ".nsz",
+      ".sw2"
     ],
     "requiresBios": true,
     "biosHints": [

@@ -2,6 +2,59 @@
   "manifests": [
     {
       "category": "emulators",
+      "description": "PlayStation 5 for RetroBat, set up as its own system with its own ROM folder. RUA downloads KytyPS5 from its official GitHub releases. Each game is a dumped PKG unpacked into a folder whose name ends in .ps5, such as roms\\ps5\\Some Game.ps5, the way RetroBat's PS4 system uses .ps4 folders; RUA starts KytyPS5 with the game's eboot.bin.",
+      "id": "ps5",
+      "name": "PS5",
+      "requirements": {
+        "minRamGb": 16,
+        "minVramGb": 8,
+        "os": "windows-x64"
+      },
+      "retrobat": {
+        "biosHints": [],
+        "emulators": [
+          {
+            "args": [
+              "--game",
+              "{rom}",
+              "--fullscreen"
+            ],
+            "emulatorDir": "emulators/kytyps5",
+            "executable": "kyty_emulator.exe",
+            "id": "kytyps5",
+            "keep": [
+              "_SaveData",
+              "_Trophies",
+              "_DownloadData"
+            ],
+            "name": "KytyPS5",
+            "source": {
+              "asset": "KytyPS5-*-Windows-x64.zip",
+              "prerelease": false,
+              "repo": "KytyPS5/KytyPS5",
+              "type": "github-release"
+            },
+            "version": "latest"
+          }
+        ],
+        "requiresBios": false,
+        "romExtensions": [
+          ".ps5"
+        ],
+        "systemId": "ps5"
+      },
+      "schemaVersion": "1.0",
+      "status": "experimental",
+      "subcategory": "sony",
+      "version": "0.1.0",
+      "warnings": [
+        "Very early emulation: few PS5 games get past their menus, and many don't start at all.",
+        "Bring your own dumped games: unpack each PKG into a folder ending in .ps5 in RetroBat\\roms\\ps5. KytyPS5 needs no BIOS or firmware.",
+        "Only download KytyPS5 from github.com/KytyPS5/KytyPS5: other \"PS5 emulator\" sites and repos are often fakes or malware."
+      ]
+    },
+    {
+      "category": "emulators",
       "description": "Gets the Switch emulators for RetroBat's own Switch system. RetroBat already has the system and runs the emulators, but doesn't ship them: RUA downloads Eden and Ryujinx from their official sites and puts them where RetroBat looks for them, keeping RetroBat's settings and your saves. Put your keys and firmware in RetroBat's bios folder and RUA gives them to both emulators.",
       "id": "switch",
       "name": "Switch",
@@ -215,7 +268,8 @@
         "romExtensions": [
           ".nsp",
           ".xci",
-          ".nsz"
+          ".nsz",
+          ".sw2"
         ],
         "systemId": "switch2"
       },
@@ -230,5 +284,5 @@
     }
   ],
   "schema": 2,
-  "sequence": 3
+  "sequence": 5
 }
