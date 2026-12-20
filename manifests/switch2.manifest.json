@@ -6,7 +6,7 @@
   "subcategory": "emulator",
   "version": "0.1.0-nightly",
   "status": "experimental",
-  "description": "Switch 2 emulation for RetroBat, set up as its own system with its own ROM, save and BIOS folders. Comes with two emulators, Eglantine and Lichii: Eglantine runs games unless you pick Lichii in EmulationStation, for the whole system or one game.",
+  "description": "Switch 2 emulation for RetroBat, set up as its own system with its own ROM folder. Comes with two emulators, Eglantine and Lichii: Eglantine runs games unless you pick Lichii in EmulationStation, for the whole system or one game. Each runs portable, keeping its saves, settings and keys in its own user folder inside RetroBat.",
   "retrobat": {
     "systemId": "switch2",
     "romExtensions": [
@@ -16,36 +16,47 @@
     ],
     "requiresBios": true,
     "biosHints": [
-      "bios/switch2/"
+      "emulators/eglantine/user/keys/",
+      "emulators/lichii/user/keys/"
     ],
     "emulators": [
       {
         "id": "eglantine",
         "name": "Eglantine",
-        "version": "0.1.0-nightly",
+        "version": "daily",
         "source": {
-          "type": "direct-release",
-          "url": "https://example.invalid/releases/eglantine-win-x64.zip",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          "type": "github-release",
+          "repo": "Eglantine-Community/Eglantine",
+          "asset": "eglantine_daily-*_windows-x86_64.zip",
+          "prerelease": true
         },
         "emulatorDir": "emulators/eglantine",
         "executable": "eglantine.exe",
-        "args": ["{rom}"],
-        "savesDir": "saves/switch2/eglantine"
+        "args": [
+          "-f",
+          "-g",
+          "{rom}"
+        ],
+        "dataDir": "user"
       },
       {
         "id": "lichii",
         "name": "Lichii",
-        "version": "0.1.0-nightly",
+        "version": "stable",
         "source": {
           "type": "github-release",
-          "url": "https://example.invalid/releases/lichii-win-x64.zip",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          "repo": "zortos293/lichii",
+          "asset": "lichii-windows-x86_64.zip",
+          "prerelease": false
         },
         "emulatorDir": "emulators/lichii",
         "executable": "lichii.exe",
-        "args": ["{rom}"],
-        "savesDir": "saves/switch2/lichii"
+        "args": [
+          "-f",
+          "-g",
+          "{rom}"
+        ],
+        "dataDir": "user"
       }
     ]
   },
@@ -56,6 +67,6 @@
   },
   "warnings": [
     "Experimental emulation: expect crashes, shader compilation stutter, and incomplete compatibility.",
-    "Bring your own legally dumped firmware, keys, and games."
+    "Bring your own legally dumped firmware, keys, and games. Each emulator reads its keys from its own user\\keys folder."
   ]
 }

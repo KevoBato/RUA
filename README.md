@@ -25,7 +25,7 @@ delete `emulators\rua` and that one file.
 | Path | What it is |
 | --- | --- |
 | `schemas/manifest.schema.json` | JSON Schema (draft 2020-12) for add-on manifests, `schemaVersion: "1.0"` |
-| `manifests/` | Add-on manifests (`switch2.manifest.json`, the Switch 2 add-on, is a sample with a placeholder URL and checksum) |
+| `manifests/` | Add-on manifests (`switch2.manifest.json`: the Switch 2 add-on, Eglantine and Lichii) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
 | `ui/` | Desktop UI (`index.html`, `style.css`, `app.js`) |
 
@@ -96,8 +96,8 @@ The entry's command runs RUA itself:
 ```
 
 RUA reads `user\rua\launch\switch2.json`, which says where each emulator is,
-its command line (`args`, with `{rom}` for the game) and its saves folder, then
-starts the emulator picked and waits for it. `%ROM%` is unquoted on purpose:
+its command line (`args`, with `{rom}` for the game) and its portable data
+folder, then starts the emulator picked and waits for it. `%ROM%` is unquoted on purpose:
 EmulationStation quotes it itself. RUA rather than a `.bat`: in RetroBat 8.4.1 a
 command that starts with a quoted `.bat` and has more quoted arguments loses its
 outer quotes and never runs. A failed launch is written to
@@ -119,6 +119,14 @@ outer quotes and never runs. A failed launch is written to
   EmulationStation shows the Switch 2 system (with the theme's own Switch 2 art),
   runs `RUA.exe --launch`, and RUA starts Eglantine by default and Lichii when
   it's picked, each with the game path as one argument, in its own folder.
-- The two emulators' real download URLs, checksums and command lines (`args`)
-  are placeholders: `{rom}` alone until they're checked against real builds.
+- The Switch 2 add-on's sources are the projects' own GitHub releases:
+  [Eglantine](https://github.com/Eglantine-Community/Eglantine) (newest daily
+  build, `eglantine_daily-*_windows-x86_64.zip`) and
+  [Lichii](https://github.com/zortos293/lichii) (newest stable release,
+  `lichii-windows-x86_64.zip`). RUA checks each download against the SHA-256
+  GitHub lists for it. Both zips hold the program at the top level; both take
+  `-f -g <game>` (fullscreen, game), and both run portable when a `user` folder
+  sits next to the exe, so their saves, settings and keys stay in
+  `emulators\<emulator>\user`. Taken from their build scripts and source;
+  not yet run with real builds.
 - The original spec this was written to (`UA_Spec.md`, v0.1.1-draft) is not in the repo.

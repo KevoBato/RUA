@@ -157,7 +157,7 @@ pub fn generate_launch_table(manifest: &AddonManifest) -> Result<String, Generat
                 emulator_dir: e.emulator_dir.clone(),
                 executable: e.executable.clone(),
                 args: e.args.clone(),
-                saves_dir: e.saves_dir_or_default(system_id),
+                data_dir: e.data_dir.clone(),
             })
             .collect(),
     };
@@ -186,7 +186,7 @@ pub fn generate_addon_install_plan(
 
     let emulators = &manifest.retrobat.emulators;
     let emu_dirs: Vec<PathBuf> = emulators.iter().map(|e| paths.emulator_dir(e)).collect();
-    let saves_dirs = emulators.iter().map(|e| paths.rel(&e.saves_dir_or_default(system)));
+    let data_dirs = emulators.iter().filter_map(|e| e.data_path()).map(|d| paths.rel(&d));
     let launch_dir = paths.launch_dir();
     let launch_table = paths.launch_table(system);
     let sidecar_cfg = paths.sidecar_systems_cfg();
@@ -208,7 +208,7 @@ pub fn generate_addon_install_plan(
             .iter()
             .cloned()
             .chain([paths.roms_dir(manifest)])
-            .chain(saves_dirs)
+            .chain(data_dirs)
             .chain([launch_dir])
             .collect(),
         files_to_write: vec![
@@ -262,14 +262,17 @@ mod tests {
             name: id.to_uppercase(),
             version: "0.1.0".into(),
             source: SourceSpec {
-                source_type: "direct-release".into(),
-                url: format!("https://example.invalid/{id}.zip"),
-                sha256: "a".repeat(64),
+                source_type: "github-release".into(),
+                url: None,
+                sha256: None,
+                repo: Some(format!("example/{id}")),
+                asset: Some(format!("{id}-windows-*.zip")),
+                prerelease: false,
             },
             emulator_dir: format!("emulators/{id}"),
             executable: format!("{id}.exe"),
             args: vec!["-g".into(), "{rom}".into()],
-            saves_dir: None,
+            data_dir: Some("user".into()),
         }
     }
 
@@ -324,7 +327,7 @@ mod tests {
         assert_eq!(lichii.emulator_dir, "emulators/lichii");
         assert_eq!(lichii.executable, "lichii.exe");
         assert_eq!(lichii.args, ["-g", "{rom}"]);
-        assert_eq!(lichii.saves_dir, "saves/switch2/lichii");
+        assert_eq!(lichii.data_dir.as_deref(), Some("user"));
     }
 
     #[test]
@@ -342,7 +345,7 @@ mod tests {
     fn install_plan_covers_both_emulators_and_avoids_system_dir() {
         let paths = RetroBatPaths::new("C:/RetroBat");
         let plan = generate_addon_install_plan(&paths, &sample_manifest()).expect("plan");
-        for want in ["emulators/eglantine", "emulators/lichii", "saves/switch2/eglantine", "saves/switch2/lichii", "roms/switch2"] {
+        for want in ["emulators/eglantine", "emulators/lichii", "emulators/eglantine/user", "emulators/lichii/user", "roms/switch2"] {
             assert!(plan.directories_to_create.contains(&paths.rel(want)), "plan lacks {want}");
         }
         for p in &plan.directories_to_create {

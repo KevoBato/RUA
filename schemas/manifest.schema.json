@@ -126,29 +126,66 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "type",
-                  "url",
-                  "sha256"
+                  "type"
                 ],
                 "properties": {
                   "type": {
                     "type": "string",
                     "enum": [
-                      "direct-release",
                       "github-release",
+                      "direct-release",
                       "local-archive"
                     ]
                   },
+                  "repo": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+                    "description": "github-release: owner/name."
+                  },
+                  "asset": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.+*-]+$",
+                    "description": "github-release: the release file; * matches any text, such as a build date."
+                  },
+                  "prerelease": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "github-release: whether pre-releases count as the newest."
+                  },
                   "url": {
                     "type": "string",
-                    "format": "uri"
+                    "pattern": "^https://",
+                    "description": "direct-release / local-archive: the file's URL."
                   },
                   "sha256": {
                     "type": "string",
                     "pattern": "^[a-fA-F0-9]{64}$",
-                    "description": "64-character hex SHA-256 digest of the downloaded archive."
+                    "description": "Required for direct-release / local-archive; github-release uses the digest GitHub lists."
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "github-release"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "repo",
+                        "asset"
+                      ]
+                    },
+                    "else": {
+                      "required": [
+                        "url",
+                        "sha256"
+                      ]
+                    }
+                  }
+                ]
               },
               "emulatorDir": {
                 "type": "string",
@@ -172,10 +209,10 @@
                 ],
                 "description": "The emulator's command line; exactly one item contains {rom}, where the game's path goes."
               },
-              "savesDir": {
+              "dataDir": {
                 "type": "string",
-                "pattern": "^saves/[a-zA-Z0-9._/-]+$",
-                "description": "Defaults to saves/<systemId>/<id>."
+                "pattern": "^[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)*$",
+                "description": "Folder inside emulatorDir where the emulator keeps saves, settings and keys in portable mode (such as user). RUA creates it and keeps it on updates."
               }
             }
           }

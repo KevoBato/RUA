@@ -51,10 +51,20 @@ pub enum Status {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceSpec {
+    /// `github-release`: the newest release of `repo` with a file matching
+    /// `asset`, checked against the SHA-256 GitHub lists for it.
+    /// `direct-release` / `local-archive`: a fixed `url` and `sha256`.
     #[serde(rename = "type")]
     pub source_type: String,
-    pub url: String,
-    pub sha256: String,
+    pub url: Option<String>,
+    pub sha256: Option<String>,
+    /// `owner/name` on GitHub.
+    pub repo: Option<String>,
+    /// The release file to take; `*` matches any text (such as a build date).
+    pub asset: Option<String>,
+    /// Whether pre-releases count as the newest release.
+    #[serde(default)]
+    pub prerelease: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -88,8 +98,10 @@ pub struct EmulatorSpec {
     /// Its command line, with `{rom}` where the game goes.
     #[serde(default = "default_args")]
     pub args: Vec<String>,
-    /// Defaults to `saves/<systemId>/<id>`.
-    pub saves_dir: Option<String>,
+    /// A folder inside `emulator_dir` where the emulator keeps saves,
+    /// settings and keys when it exists (its portable mode, such as `user`).
+    /// RUA creates it, and keeps it when the emulator is updated.
+    pub data_dir: Option<String>,
 }
 
 fn default_args() -> Vec<String> {
@@ -100,9 +112,9 @@ fn default_args() -> Vec<String> {
 pub const ROM_ARG: &str = "{rom}";
 
 impl EmulatorSpec {
-    /// `saves_dir`, or the default `saves/<system>/<id>`.
-    pub fn saves_dir_or_default(&self, system_id: &str) -> String {
-        self.saves_dir.clone().unwrap_or_else(|| format!("saves/{system_id}/{}", self.id))
+    /// The data folder relative to the RetroBat root, if the emulator has one.
+    pub fn data_path(&self) -> Option<String> {
+        self.data_dir.as_ref().map(|d| format!("{}/{d}", self.emulator_dir))
     }
 }
 
@@ -198,17 +210,7 @@ impl EmulatorSpec {
         if self.version.is_empty() || self.version.len() > 64 || !is_plain(&self.version) {
             return Err(bad("emulators.version", &self.version));
         }
-        if !matches!(
-            self.source.source_type.as_str(),
-            "direct-release" | "github-release" | "local-archive"
-        ) {
-            return Err(bad("emulators.source.type", &self.source.source_type));
-        }
-        if self.source.sha256.len() != 64
-            || !self.source.sha256.chars().all(|c| c.is_ascii_hexdigit())
-        {
-            return Err(ManifestError::InvalidSha256(self.source.sha256.clone()));
-        }
+        self.source.validate()?;
         if !self.emulator_dir.starts_with("emulators/") {
             return Err(ManifestError::InvalidEmulatorDir(self.emulator_dir.clone()));
         }
@@ -224,13 +226,76 @@ impl EmulatorSpec {
         {
             return Err(bad("emulators.args", &self.args.join(" ")));
         }
-        if let Some(saves) = &self.saves_dir {
-            if !is_safe_rel_path(saves) || !saves.starts_with("saves/") {
-                return Err(bad("emulators.savesDir", saves));
+        if let Some(data) = &self.data_dir {
+            if !is_safe_rel_path(data) {
+                return Err(bad("emulators.dataDir", data));
             }
         }
         Ok(())
     }
+}
+
+impl SourceSpec {
+    pub fn validate(&self) -> Result<(), ManifestError> {
+        let bad = |field: &'static str, value: &str| ManifestError::InvalidField {
+            field,
+            value: value.to_string(),
+        };
+        let is_sha = |s: &str| s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit());
+        if let Some(sha) = &self.sha256 {
+            if !is_sha(sha) {
+                return Err(ManifestError::InvalidSha256(sha.clone()));
+            }
+        }
+        match self.source_type.as_str() {
+            "github-release" => {
+                let repo = self.repo.as_deref().unwrap_or("");
+                let ok_part = |p: &str| !p.is_empty() && p != "." && p != ".."
+                    && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+                if !matches!(repo.split_once('/'), Some((o, n)) if ok_part(o) && ok_part(n)) {
+                    return Err(bad("source.repo", repo));
+                }
+                let asset = self.asset.as_deref().unwrap_or("");
+                if asset.is_empty() || asset.len() > 200
+                    || !asset.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | '*'))
+                {
+                    return Err(bad("source.asset", asset));
+                }
+            }
+            "direct-release" | "local-archive" => {
+                let url = self.url.as_deref().unwrap_or("");
+                if !url.starts_with("https://") || url.len() > 2048 || url.chars().any(|c| c.is_control() || c == ' ') {
+                    return Err(bad("source.url", url));
+                }
+                if self.sha256.is_none() {
+                    return Err(ManifestError::InvalidSha256(String::new()));
+                }
+            }
+            other => return Err(bad("source.type", other)),
+        }
+        Ok(())
+    }
+
+    /// Whether a release file named `name` is the one this source wants.
+    pub fn asset_matches(&self, name: &str) -> bool {
+        self.asset.as_deref().is_some_and(|pattern| glob_match(pattern, name))
+    }
+}
+
+/// `*` matches any run of characters; everything else matches itself.
+fn glob_match(pattern: &str, name: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or("");
+    let Some(mut rest) = name.strip_prefix(first) else { return false };
+    let parts: Vec<&str> = parts.collect();
+    let Some((last, middle)) = parts.split_last() else { return rest.is_empty() };
+    for part in middle {
+        match rest.find(part) {
+            Some(i) => rest = &rest[i + part.len()..],
+            None => return false,
+        }
+    }
+    rest.len() >= last.len() && rest.ends_with(last)
 }
 
 fn has_control(s: &str) -> bool {
@@ -302,6 +367,25 @@ mod tests {
     }
 
     #[test]
+    fn github_sources_need_a_repo_and_a_file_pattern() {
+        let m = sample();
+        let egl = &m.retrobat.emulators[0].source;
+        assert!(egl.asset_matches("eglantine_daily-20261218_windows-x86_64.zip"));
+        assert!(!egl.asset_matches("eglantine_daily-20261218_windows-x86_64-pgo.zip"));
+        assert!(!egl.asset_matches("eglantine_daily-20261218_linux-x86_64.tar.gz"));
+        let lic = &m.retrobat.emulators[1].source;
+        assert!(lic.asset_matches("lichii-windows-x86_64.zip"));
+        assert!(!lic.asset_matches("lichii-windows-x86_64-pgo.zip"));
+
+        let mut m = sample();
+        m.retrobat.emulators[1].source.repo = Some("../evil".into());
+        assert!(m.validate().is_err());
+        let mut m = sample();
+        m.retrobat.emulators[1].source.asset = Some("..\\x.zip".into());
+        assert!(m.validate().is_err());
+    }
+
+    #[test]
     fn needs_one_to_eight_distinct_emulators() {
         let mut m = sample();
         m.retrobat.emulators.clear();
@@ -327,7 +411,7 @@ mod tests {
         assert!(m.validate().is_err());
 
         let mut m = sample();
-        m.retrobat.emulators[0].saves_dir = Some("saves/../../Windows".into());
+        m.retrobat.emulators[0].data_dir = Some("../../Windows".into());
         assert!(m.validate().is_err());
 
         let mut m = sample();

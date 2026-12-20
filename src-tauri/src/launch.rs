@@ -34,7 +34,9 @@ pub struct LaunchEntry {
     pub emulator_dir: String,
     pub executable: String,
     pub args: Vec<String>,
-    pub saves_dir: String,
+    /// The emulator's portable data folder inside its own, if it has one.
+    #[serde(default)]
+    pub data_dir: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -64,7 +66,7 @@ pub struct Launch {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub working_dir: PathBuf,
-    pub saves_dir: PathBuf,
+    pub data_dir: Option<PathBuf>,
 }
 
 /// The arguments after `--launch`: system, emulator (may be left out or
@@ -110,8 +112,10 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
     if !is_file_name(&entry.executable) {
         return Err(unsafe_("executable", &entry.executable));
     }
-    if !entry.saves_dir.starts_with("saves/") || !is_safe_rel_path(&entry.saves_dir) {
-        return Err(unsafe_("savesDir", &entry.saves_dir));
+    if let Some(data) = &entry.data_dir {
+        if !is_safe_rel_path(data) {
+            return Err(unsafe_("dataDir", data));
+        }
     }
     if entry.args.iter().filter(|a| a.contains(ROM_ARG)).count() != 1
         || entry.args.iter().any(|a| a.chars().any(char::is_control))
@@ -125,7 +129,7 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
         program: working_dir.join(&entry.executable),
         args: entry.args.iter().map(|a| a.replace(ROM_ARG, rom)).collect(),
         working_dir,
-        saves_dir: paths.rel(&entry.saves_dir),
+        data_dir: entry.data_dir.as_ref().map(|d| paths.rel(&format!("{}/{d}", entry.emulator_dir))),
     })
 }
 
@@ -138,11 +142,13 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
         path: launch.program.display().to_string(),
         reason: e.to_string(),
     };
-    fs::create_dir_all(&launch.saves_dir).map_err(start)?;
+    // The emulator only runs portable while its data folder exists
+    if let Some(data) = &launch.data_dir {
+        fs::create_dir_all(data).map_err(start)?;
+    }
     let status = Command::new(&launch.program)
         .args(&launch.args)
         .current_dir(&launch.working_dir)
-        .env("RUA_SAVES_DIR", &launch.saves_dir)
         .status()
         .map_err(start)?;
     Ok(status.code().unwrap_or(1))
@@ -201,9 +207,9 @@ mod tests {
       "addonId": "switch2", "systemId": "switch2", "version": "0.1.0",
       "emulators": [
         { "id": "eglantine", "emulatorDir": "emulators/eglantine", "executable": "eglantine.exe",
-          "args": ["{rom}"], "savesDir": "saves/switch2/eglantine" },
+          "args": ["{rom}"] },
         { "id": "lichii", "emulatorDir": "emulators/lichii", "executable": "lichii.exe",
-          "args": ["-f", "-g", "{rom}"], "savesDir": "saves/switch2/lichii" }
+          "args": ["-f", "-g", "{rom}"], "dataDir": "user" }
       ]
     }"#;
 
@@ -216,7 +222,8 @@ mod tests {
         assert_eq!(l.program, paths.rel("emulators/lichii/lichii.exe"));
         assert_eq!(l.args, ["-f", "-g", rom]);
         assert_eq!(l.working_dir, paths.rel("emulators/lichii"));
-        assert_eq!(l.saves_dir, paths.rel("saves/switch2/lichii"));
+        assert_eq!(l.data_dir, Some(paths.rel("emulators/lichii/user")));
+        assert_eq!(resolve(&paths, "switch2", "eglantine", "g.xci").unwrap().data_dir, None);
         fs::remove_dir_all(&paths.root).ok();
     }
 

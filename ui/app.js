@@ -356,6 +356,11 @@ function overviewTab(m) {
   ];
 }
 
+function sourceText(src) {
+  if (src.type !== "github-release") return src.type.replace("-", " ");
+  return `${src.repo} on GitHub, newest ${src.prerelease ? "build" : "release"}`;
+}
+
 function emulatorsPanel(m) {
   const sys = m.retrobat.systemId;
   const many = m.retrobat.emulators.length > 1;
@@ -372,8 +377,8 @@ function emulatorsPanel(m) {
         el("dl", { class: "facts" }, [
           ["Folder", e.emulatorDir],
           ["Program", e.executable],
-          ["Saves", e.savesDir || `saves/${sys}/${e.id}`],
-          ["Source", e.source.type.replace("-", " ")],
+          ["Saves & settings", e.dataDir ? `${e.emulatorDir}/${e.dataDir}` : "The emulator's own"],
+          ["Download", sourceText(e.source)],
         ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))))));
 }
 
