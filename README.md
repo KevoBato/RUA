@@ -62,9 +62,9 @@ Tauri sits behind the `tauri-app` feature, which `tauri.conf.json` turns on for
 folder (Settings), preview an install plan and preview `es_systems_rua.cfg`
 (Developer). It doesn't install anything yet.
 
-## Not verified yet
+## Checked, and not yet
 
-- The core compiles and `cargo test` passes, but nothing has run against a real RetroBat 8.x install.
+- RUA doesn't install anything yet: there is no download, extract or file-writing step.
 - Checked against RetroBat 8.4.1: `%HOME%` and `~` are its `emulationstation` folder,
   so the generated `~\..\roms\<system>` and `%HOME%\..\emulators\...` paths match
   RetroBat's own es_systems.cfg, and RetroBat's EmulationStation loads
