@@ -36,15 +36,25 @@ app around it is not wired up yet.
 
 ## Building
 
-Needs [Rust](https://rustup.rs/) (Windows x64).
+Needs [Rust](https://rustup.rs/), Node.js and the Visual C++ build tools (Windows x64).
+
+```powershell
+npm install
+npm run dev      # the desktop app, with reload
+npm run build    # an NSIS installer in src-tauri/target/release/bundle
+```
+
+The core alone, without Tauri:
 
 ```powershell
 cd src-tauri
 cargo test
 ```
 
-The Tauri app itself (`cargo tauri dev`) still needs a `main.rs`, `build.rs` and
-icons; that is the next step.
+Tauri sits behind the `tauri-app` feature, which `tauri.conf.json` turns on for
+`tauri dev` and `tauri build`. The app can list the add-ons, check the RetroBat
+folder (Settings), preview an install plan and preview `es_systems_rua.cfg`
+(Developer). It doesn't install anything yet.
 
 ## Not verified yet
 

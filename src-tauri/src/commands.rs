@@ -3,6 +3,18 @@ use crate::manifest::AddonManifest;
 use crate::retrobat::RetroBatPaths;
 use crate::verifier::{check_requirements, PreflightReport};
 
+/// Manifests shipped inside the app. Later these come from a signed catalog.
+const BUNDLED_MANIFESTS: &[&str] = &[include_str!("../../manifests/switch2-eglantine.manifest.json")];
+
+/// Every bundled manifest that parses and validates.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn list_bundled_manifests() -> Vec<AddonManifest> {
+    BUNDLED_MANIFESTS
+        .iter()
+        .filter_map(|json| validate_manifest_json(json.to_string()).ok())
+        .collect()
+}
+
 /// Validates a manifest JSON string against schema v1.0 rules.
 #[cfg_attr(feature = "tauri-app", tauri::command)]
 pub fn validate_manifest_json(json: String) -> Result<AddonManifest, String> {

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the RUA window may do: Tauri's core defaults plus RUA's own commands.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

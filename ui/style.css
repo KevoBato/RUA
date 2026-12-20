@@ -74,3 +74,68 @@ main { display: flex; flex-direction: column; min-width: 0; }
 body.big { grid-template-columns: 300px 1fr; font-size: 22px; }
 body.big .brand { font-size: 32px; }
 body.big .tab { padding: 16px 18px; }
+
+/* Status line */
+.status.ok { color: #7bd88f; }
+.status.bad, .bad { color: #ff7a7a; }
+
+/* Add-on cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+.card header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card h2 { margin: 0; font-size: 18px; }
+.card h3 { margin: 16px 0 6px; font-size: 15px; }
+.meta { color: var(--muted); margin: 6px 0; }
+.warnings { color: #f0c36b; padding-left: 18px; }
+.badge {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--line);
+  text-transform: capitalize;
+}
+.badge.stable { background: #24553a; }
+.badge.beta { background: #2d4a7a; }
+.badge.experimental { background: #6b4a12; }
+.badge.deprecated { background: #5a2a2a; }
+
+.actions { display: flex; gap: 8px; margin: 12px 0 4px; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.view button:not(.tab) {
+  font: inherit;
+  color: inherit;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.view button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mono, .code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+.code {
+  background: #0c0d10;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  white-space: pre-wrap;
+  min-height: 40px;
+}
+.view h2 { font-size: 18px; margin: 24px 0 6px; }
+
+/* Settings */
+.field { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+.row { display: flex; gap: 8px; }
+.field input {
+  flex: 1;
+  font: inherit;
+  color: inherit;
+  background: #0c0d10;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
