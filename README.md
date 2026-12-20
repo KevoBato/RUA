@@ -1,26 +1,16 @@
 <div align="center">
 
-<br>
+<img src="assets/rua-logo.png" alt="RUA logo: a pixel-art bat flying out of a shopping bag" width="124">
 
-<img src="assets/rua-logo.png" alt="RUA logo: a pixel-art bat flying out of a shopping bag" width="248">
-
-<br>
-
-<img src="assets/rua-wordmark.png" alt="RetroBat Unofficial Add-ons" width="440">
-
-<br>
+<img src="assets/rua-wordmark.png" alt="RetroBat Unofficial Add-ons" width="320">
 
 <h3>The Bats Out Of The Bag!</h3>
-
-<br>
 
 [![Latest release](https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&label=latest&color=ff5402)](https://github.com/KevoBato/RUA/releases)
 [![Downloads](https://img.shields.io/github/downloads/KevoBato/RUA/total?color=ff5402)](https://github.com/KevoBato/RUA/releases)
 ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-2a1200)
 ![RetroBat 8.x](https://img.shields.io/badge/RetroBat-8.x-2a1200)
 ![Built with Tauri and Rust](https://img.shields.io/badge/built%20with-Tauri%20%2B%20Rust-2a1200)
-
-<br>
 
 <a href="https://github.com/KevoBato/RUA/releases"><img src="https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&style=for-the-badge&logo=windows&logoColor=white&label=Download%20RUA&color=ff5402" alt="Download RUA" height="48"></a>
 
