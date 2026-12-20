@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="assets/rua-logo.png" alt="RUA logo: a pixel-art bat flying out of a shopping bag" width="124">
-
-<img src="assets/rua-wordmark.png" alt="RetroBat Unofficial Add-ons" width="320">
+<img src="assets/rua-wordmark.png" alt="RetroBat Unofficial Add-ons" width="380">
 
 <h3>The Bats Out Of The Bag!</h3>
 
