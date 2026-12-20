@@ -10,7 +10,7 @@ name = "rua_core"
 path = "src/lib.rs"
 
 [[bin]]
-name = "rua"
+name = "RUA"
 path = "src/main.rs"
 required-features = ["tauri-app"]
 
@@ -23,9 +23,9 @@ tauri-app = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog"]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
-tauri = { version = "2", optional = true }
+tauri = { version = "2", optional = true , features = [] }
 # Folder picker for the RetroBat folder
 tauri-plugin-dialog = { version = "2", optional = true }
 
 [build-dependencies]
-tauri-build = { version = "2", optional = true }
+tauri-build = { version = "2", optional = true , features = [] }

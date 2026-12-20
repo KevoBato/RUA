@@ -5,6 +5,21 @@ extra emulators and tools from manifests, with SHA-256 checks, update-safe
 paths and rollback. Early scaffold: the Rust core is written, and the Tauri desktop
 app around it is not wired up yet.
 
+## Using RUA
+
+RUA is portable: nothing to install.
+
+1. Unzip `RUA-portable-<version>.zip` into your RetroBat folder (the one with
+   `RetroBat.exe`). `RUA.exe` lands in `RetroBat\emulators\rua\`.
+2. Run `RUA.exe` once. It finds RetroBat by itself and adds **RUA** to
+   RetroBat's own *RetroBat* system, so from then on you can start it from
+   EmulationStation too.
+
+RUA keeps its data in `emulators\rua\data`. Its only file inside RetroBat's
+`system` folder is `system\es_menu\RUA.menu` (the menu entry); a RetroBat
+update can remove it, and RUA puts it back each time it starts. To remove RUA,
+delete `emulators\rua` and that one file.
+
 ## Layout
 
 | Path | What it is |
@@ -29,8 +44,9 @@ app around it is not wired up yet.
 
 ## Rules RUA keeps
 
-- Never writes to RetroBat's `system/` folder; its own files live in `user/rua/` and
-  in the sidecar `emulationstation/.emulationstation/es_systems_rua.cfg`.
+- Never writes to RetroBat's `system/` folder, except its one menu entry
+  `system/es_menu/RUA.menu`; its own files live in `emulators/rua/`, `user/rua/`
+  and the sidecar `emulationstation/.emulationstation/es_systems_rua.cfg`.
 - Never ships BIOS, firmware, keys or games: users supply their own.
 - Every download is checked against the manifest's SHA-256 before it is used.
 
@@ -41,7 +57,7 @@ Needs [Rust](https://rustup.rs/), Node.js and the Visual C++ build tools (Window
 ```powershell
 npm install
 npm run dev      # the desktop app, with reload
-npm run build    # an NSIS installer in src-tauri/target/release/bundle
+npm run portable # dist\RUA-portable-<version>.zip, the release download
 ```
 
 To start RUA pointed at a particular RetroBat (it is then saved in Settings):
@@ -64,7 +80,10 @@ folder (Settings), preview an install plan and preview `es_systems_rua.cfg`
 
 ## Checked, and not yet
 
-- RUA doesn't install anything yet: there is no download, extract or file-writing step.
+- RUA doesn't install add-ons yet: there is no download, extract or file-writing step.
+- Tested in RetroBat 8.4.1: portable `RUA.exe` in `emulators\rua` finds RetroBat,
+  writes `RUA.menu`, shows up in the RetroBat system (107 entries), and RetroBat's
+  own emulatorLauncher starts it from there.
 - Checked against RetroBat 8.4.1: `%HOME%` and `~` are its `emulationstation` folder,
   so the generated `~\..\roms\<system>` and `%HOME%\..\emulators\...` paths match
   RetroBat's own es_systems.cfg, and RetroBat's EmulationStation loads

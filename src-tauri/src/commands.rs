@@ -16,11 +16,16 @@ pub fn list_bundled_manifests() -> Vec<AddonManifest> {
         .collect()
 }
 
-/// The RetroBat folder given at startup in RUA_RETROBAT, if any. The UI takes
-/// it over the saved one, so RUA can be pointed at a test install.
+/// The RetroBat folder RUA was started for, if any, which the UI takes over
+/// the saved one: RUA_RETROBAT when set (to point RUA at a test install),
+/// else the RetroBat that RUA.exe sits in (`<RetroBat>\emulators\rua\`).
 #[cfg_attr(feature = "tauri-app", tauri::command)]
 pub fn startup_retrobat_root() -> Option<String> {
-    std::env::var("RUA_RETROBAT").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    let given = std::env::var("RUA_RETROBAT").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    given.or_else(|| {
+        let exe = std::env::current_exe().ok()?;
+        crate::portable::retrobat_root_from_exe(&exe).map(|p| p.display().to_string())
+    })
 }
 
 /// Validates a manifest JSON string against schema v1.0 rules.
