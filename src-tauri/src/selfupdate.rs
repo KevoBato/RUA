@@ -116,12 +116,18 @@ pub fn check(exe: Option<&Path>) -> AppUpdate {
 fn extract(zip_path: &Path, dir: &Path) -> Result<PathBuf, String> {
     let mut archive = zip::ZipArchive::new(File::open(zip_path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let new_exe = dir.join("RUA.exe.new");
+    // 0.1.0 and 0.1.1 zips were made with backslashes in their paths
+    let find = |archive: &zip::ZipArchive<File>, want: &str| {
+        archive.file_names().find(|n| n.replace('\\', "/").eq_ignore_ascii_case(want)).map(str::to_string)
+    };
+    let exe_name = find(&archive, "emulators/rua/RUA.exe").ok_or("the zip has no emulators/rua/RUA.exe")?;
     {
-        let mut entry = archive.by_name("emulators/rua/RUA.exe").map_err(|_| "the zip has no emulators/rua/RUA.exe".to_string())?;
+        let mut entry = archive.by_name(&exe_name).map_err(|e| e.to_string())?;
         let mut out = File::create(&new_exe).map_err(|e| e.to_string())?;
         io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
     }
-    if let Ok(mut entry) = archive.by_name("emulators/rua/README.txt") {
+    let readme = find(&archive, "emulators/rua/README.txt");
+    if let Some(mut entry) = readme.and_then(|n| archive.by_name(&n).ok()) {
         let mut text = Vec::new();
         if entry.read_to_end(&mut text).is_ok() {
             let _ = fs::write(dir.join("README.txt"), text);
@@ -262,5 +268,23 @@ mod tests {
         clean_up(&exe);
         assert!(!d.join("RUA.exe.old").exists());
         fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn takes_the_exe_from_zips_with_either_slash() {
+        use std::io::Write;
+        for name in ["emulators/rua/RUA.exe", "emulators\\rua\\RUA.exe"] {
+            let d = std::env::temp_dir().join(format!("rua-extract-{}-{}", std::process::id(), name.len()));
+            let _ = fs::remove_dir_all(&d);
+            fs::create_dir_all(&d).unwrap();
+            let zip_path = d.join("u.zip");
+            let mut z = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+            z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"new rua").unwrap();
+            z.finish().unwrap();
+            let exe = extract(&zip_path, &d).unwrap();
+            assert_eq!(fs::read_to_string(exe).unwrap(), "new rua", "{name}");
+            fs::remove_dir_all(&d).ok();
+        }
     }
 }

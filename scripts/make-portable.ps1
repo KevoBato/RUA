@@ -17,7 +17,18 @@ Copy-Item scripts\portable-readme.txt (Join-Path $ruaDir "README.txt")
 
 $zip = Join-Path $root "dist\RUA-portable-$version.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
-Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
+# Not Compress-Archive: Windows PowerShell's writes "emulators\rua\RUA.exe"
+# with backslashes, which the zip format doesn't allow
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in Get-ChildItem $stage -Recurse -File) {
+        $name = $file.FullName.Substring($stage.Length + 1).Replace("\", "/")
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+} finally {
+    $archive.Dispose()
+}
 Remove-Item -Recurse -Force $stage
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 "Built $zip"
