@@ -102,6 +102,60 @@ pub struct EmulatorSpec {
     /// settings and keys when it exists (its portable mode, such as `user`).
     /// RUA creates it, and keeps it when the emulator is updated.
     pub data_dir: Option<String>,
+    /// Files RUA copies from RetroBat's `bios` folder into the emulator
+    /// before every game, such as keys and firmware.
+    #[serde(default)]
+    pub bios_files: Vec<BiosFiles>,
+}
+
+/// One set of files kept in RetroBat's `bios` folder and copied into an
+/// emulator's own folder, where it reads them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BiosFiles {
+    /// A folder under `bios/`, such as `bios/switch2/firmware`.
+    pub from: String,
+    /// File names or patterns (`*.nca`) in `from`; only its top level.
+    pub files: Vec<String>,
+    /// Where they go, inside the emulator's folder.
+    pub to: String,
+    /// Make `to` hold exactly these files: matching files that are not in
+    /// `from` are removed (only once `from` has at least one), as the
+    /// emulator's own firmware install does.
+    #[serde(default)]
+    pub mirror: bool,
+}
+
+impl BiosFiles {
+    pub fn validate(&self) -> Result<(), ManifestError> {
+        let bad = |field: &'static str, value: &str| ManifestError::InvalidField {
+            field,
+            value: value.to_string(),
+        };
+        if !self.from.starts_with("bios/") || !is_safe_rel_path(&self.from) {
+            return Err(bad("biosFiles.from", &self.from));
+        }
+        if !is_safe_rel_path(&self.to) {
+            return Err(bad("biosFiles.to", &self.to));
+        }
+        if self.files.is_empty() || self.files.len() > 16 {
+            return Err(bad("biosFiles.files", &self.files.join(" ")));
+        }
+        for f in &self.files {
+            if f.is_empty() || f.len() > 100 || f == "*"
+                || !f.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '*'))
+                || f.starts_with('.')
+            {
+                return Err(bad("biosFiles.files", f));
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a file named `name` is one of these.
+    pub fn matches(&self, name: &str) -> bool {
+        self.files.iter().any(|p| glob_match(&p.to_ascii_lowercase(), &name.to_ascii_lowercase()))
+    }
 }
 
 fn default_args() -> Vec<String> {
@@ -230,6 +284,12 @@ impl EmulatorSpec {
             if !is_safe_rel_path(data) {
                 return Err(bad("emulators.dataDir", data));
             }
+        }
+        if self.bios_files.len() > 8 {
+            return Err(bad("emulators.biosFiles", "more than 8"));
+        }
+        for b in &self.bios_files {
+            b.validate()?;
         }
         Ok(())
     }
@@ -383,6 +443,27 @@ mod tests {
         let mut m = sample();
         m.retrobat.emulators[1].source.asset = Some("..\\x.zip".into());
         assert!(m.validate().is_err());
+    }
+
+    #[test]
+    fn bios_files_come_from_the_bios_folder() {
+        let m = sample();
+        for e in &m.retrobat.emulators {
+            let firmware = e.bios_files.iter().find(|b| b.from == "bios/switch2/firmware").unwrap();
+            assert!(firmware.mirror && firmware.matches("0a1b.NCA") && !firmware.matches("readme.txt"));
+            assert!(e.bios_files.iter().any(|b| b.from == "bios/switch2" && b.matches("prod.keys")));
+        }
+
+        for (from, to, files) in [
+            ("roms/switch2", "user/keys", "prod.keys"),
+            ("bios/../system", "user/keys", "prod.keys"),
+            ("bios/switch2", "../../x", "prod.keys"),
+            ("bios/switch2", "user/keys", "*"),
+            ("bios/switch2", "user/keys", "..\\x"),
+        ] {
+            let b = BiosFiles { from: from.into(), files: vec![files.into()], to: to.into(), mirror: false };
+            assert!(b.validate().is_err(), "{from} {to} {files}");
+        }
     }
 
     #[test]

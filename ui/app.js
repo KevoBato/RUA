@@ -316,9 +316,9 @@ function addonPage(route) {
       el("button", { type: "button", class: route.tab === key ? "on" : "", on: { click: () => setTab(key) } }, label)));
 
   const left = el("div");
-  if (route.tab === "plan") left.append(...planTab(m));
-  else if (route.tab === "sidecar") left.append(...sidecarTab(m));
-  else left.append(...overviewTab(m));
+  if (route.tab === "plan") left.append(...planTab(m).filter(Boolean));
+  else if (route.tab === "sidecar") left.append(...sidecarTab(m).filter(Boolean));
+  else left.append(...overviewTab(m).filter(Boolean));
 
   const r = m.requirements || {};
   const facts = [
@@ -350,10 +350,32 @@ function overviewTab(m) {
       el("p", {}, m.description || "No description yet."),
       el("p", { class: "note" }, `Adds a “${m.retrobat.systemId}” system to EmulationStation through RUA's own es_systems_rua.cfg.`)),
     emulatorsPanel(m),
+    biosPanel(m),
     m.warnings.length > 0 && el("div", { class: "panel" },
       el("h3", {}, "Before you install"),
       el("ul", { class: "warn-list" }, m.warnings.map((w) => el("li", {}, icon("alert"), el("span", {}, w))))),
   ];
+}
+
+// Where the player puts keys, firmware and such: each bios folder an
+// emulator takes files from, with the files it takes.
+function biosPanel(m) {
+  const folders = new Map();
+  for (const e of m.retrobat.emulators) {
+    for (const b of e.biosFiles || []) {
+      const files = folders.get(b.from) || new Set();
+      b.files.forEach((f) => files.add(f));
+      folders.set(b.from, files);
+    }
+  }
+  if (folders.size === 0) return null;
+  const names = m.retrobat.emulators.map((e) => e.name);
+  const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return el("div", { class: "panel" },
+    el("h3", {}, "Keys and firmware"),
+    el("p", {}, `Put your own files in RetroBat's bios folder. RUA gives them to ${who} before every game, so they live in one place.`),
+    el("dl", { class: "facts" }, [...folders].map(([dir, files]) =>
+      el("div", {}, el("dt", {}, dir.replaceAll("/", "\\")), el("dd", {}, [...files].join(", "))))));
 }
 
 function sourceText(src) {
@@ -373,7 +395,7 @@ function emulatorsPanel(m) {
         el("div", { class: "emu-head" },
           el("strong", {}, e.name),
           i === 0 && many && el("span", { class: "tag" }, "Default"),
-          el("span", { class: "emu-ver" }, `v${e.version}`)),
+          el("span", { class: "emu-ver" }, /^\d/.test(e.version) ? `v${e.version}` : cap(e.version))),
         el("dl", { class: "facts" }, [
           ["Folder", e.emulatorDir],
           ["Program", e.executable],

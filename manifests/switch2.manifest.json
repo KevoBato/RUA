@@ -16,8 +16,8 @@
     ],
     "requiresBios": true,
     "biosHints": [
-      "emulators/eglantine/user/keys/",
-      "emulators/lichii/user/keys/"
+      "bios/switch2/prod.keys",
+      "bios/switch2/firmware/"
     ],
     "emulators": [
       {
@@ -37,7 +37,25 @@
           "-g",
           "{rom}"
         ],
-        "dataDir": "user"
+        "dataDir": "user",
+        "biosFiles": [
+          {
+            "from": "bios/switch2",
+            "files": [
+              "prod.keys",
+              "title.keys"
+            ],
+            "to": "user/keys"
+          },
+          {
+            "from": "bios/switch2/firmware",
+            "files": [
+              "*.nca"
+            ],
+            "to": "user/nand/system/Contents/registered",
+            "mirror": true
+          }
+        ]
       },
       {
         "id": "lichii",
@@ -56,7 +74,25 @@
           "-g",
           "{rom}"
         ],
-        "dataDir": "user"
+        "dataDir": "user",
+        "biosFiles": [
+          {
+            "from": "bios/switch2",
+            "files": [
+              "prod.keys",
+              "title.keys"
+            ],
+            "to": "user/keys"
+          },
+          {
+            "from": "bios/switch2/firmware",
+            "files": [
+              "*.nca"
+            ],
+            "to": "user/nand/system/Contents/registered",
+            "mirror": true
+          }
+        ]
       }
     ]
   },
@@ -67,6 +103,6 @@
   },
   "warnings": [
     "Experimental emulation: expect crashes, shader compilation stutter, and incomplete compatibility.",
-    "Bring your own legally dumped firmware, keys, and games. Each emulator reads its keys from its own user\\keys folder."
+    "Bring your own legally dumped firmware, keys, and games. Put prod.keys and title.keys in RetroBat\\bios\\switch2 and the firmware's .nca files in RetroBat\\bios\\switch2\\firmware; RUA gives them to both emulators before each game."
   ]
 }

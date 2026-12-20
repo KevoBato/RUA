@@ -213,6 +213,45 @@
                 "type": "string",
                 "pattern": "^[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)*$",
                 "description": "Folder inside emulatorDir where the emulator keeps saves, settings and keys in portable mode (such as user). RUA creates it and keeps it on updates."
+              },
+              "biosFiles": {
+                "type": "array",
+                "maxItems": 8,
+                "description": "Files RUA copies from RetroBat's bios folder into the emulator before every game (keys, firmware).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "from",
+                    "files",
+                    "to"
+                  ],
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "pattern": "^bios/[a-zA-Z0-9._/-]+$"
+                    },
+                    "files": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_*-][A-Za-z0-9._*-]*$"
+                      },
+                      "description": "Names or patterns such as *.nca, in the top level of from."
+                    },
+                    "to": {
+                      "type": "string",
+                      "description": "Folder inside emulatorDir."
+                    },
+                    "mirror": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Remove matching files in to that from doesn't have (only once from has some)."
+                    }
+                  }
+                }
               }
             }
           }

@@ -13,7 +13,7 @@ use std::process::Command;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::manifest::{is_file_name, is_safe_rel_path, is_system_id, ROM_ARG};
+use crate::manifest::{is_file_name, is_safe_rel_path, is_system_id, BiosFiles, ROM_ARG};
 use crate::retrobat::RetroBatPaths;
 
 /// `user\rua\launch\<system>.json`, written when an add-on is installed.
@@ -37,6 +37,9 @@ pub struct LaunchEntry {
     /// The emulator's portable data folder inside its own, if it has one.
     #[serde(default)]
     pub data_dir: Option<String>,
+    /// Keys, firmware and such, copied from RetroBat's `bios` folder first.
+    #[serde(default)]
+    pub bios_files: Vec<BiosFiles>,
 }
 
 #[derive(Debug, Error)]
@@ -55,6 +58,8 @@ pub enum LaunchError {
     Unsafe { field: &'static str, value: String },
     #[error("{0} isn't installed")]
     Missing(String),
+    #[error("couldn't copy {from} to {to}: {reason}")]
+    Bios { from: String, to: String, reason: String },
     #[error("couldn't start {path}: {reason}")]
     Start { path: String, reason: String },
 }
@@ -67,6 +72,15 @@ pub struct Launch {
     pub args: Vec<String>,
     pub working_dir: PathBuf,
     pub data_dir: Option<PathBuf>,
+    pub bios: Vec<BiosCopy>,
+}
+
+/// A [`BiosFiles`] rule with its folders resolved.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BiosCopy {
+    pub from: PathBuf,
+    pub to: PathBuf,
+    pub rule: BiosFiles,
 }
 
 /// The arguments after `--launch`: system, emulator (may be left out or
@@ -117,6 +131,11 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
             return Err(unsafe_("dataDir", data));
         }
     }
+    for b in &entry.bios_files {
+        if b.validate().is_err() {
+            return Err(unsafe_("biosFiles", &format!("{} -> {}", b.from, b.to)));
+        }
+    }
     if entry.args.iter().filter(|a| a.contains(ROM_ARG)).count() != 1
         || entry.args.iter().any(|a| a.chars().any(char::is_control))
     {
@@ -130,6 +149,15 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
         args: entry.args.iter().map(|a| a.replace(ROM_ARG, rom)).collect(),
         working_dir,
         data_dir: entry.data_dir.as_ref().map(|d| paths.rel(&format!("{}/{d}", entry.emulator_dir))),
+        bios: entry
+            .bios_files
+            .iter()
+            .map(|b| BiosCopy {
+                from: paths.rel(&b.from),
+                to: paths.rel(&format!("{}/{}", entry.emulator_dir, b.to)),
+                rule: b.clone(),
+            })
+            .collect(),
     })
 }
 
@@ -146,12 +174,80 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
     if let Some(data) = &launch.data_dir {
         fs::create_dir_all(data).map_err(start)?;
     }
+    for copy in &launch.bios {
+        sync_bios(copy).map_err(|e| LaunchError::Bios {
+            from: copy.from.display().to_string(),
+            to: copy.to.display().to_string(),
+            reason: e.to_string(),
+        })?;
+    }
     let status = Command::new(&launch.program)
         .args(&launch.args)
         .current_dir(&launch.working_dir)
         .status()
         .map_err(start)?;
     Ok(status.code().unwrap_or(1))
+}
+
+/// Brings `copy.to` up to date with the matching files in `copy.from`: copies
+/// the ones that are missing, a different size or newer, and with `mirror`
+/// removes matching ones `from` doesn't have. Nothing happens while `from`
+/// has none of the files, so an emulator keeps what it has until the player
+/// puts theirs in RetroBat's bios folder. Returns how many files it changed.
+pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
+    let Ok(entries) = fs::read_dir(&copy.from) else {
+        return Ok(0);
+    };
+    let mut sources = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let meta = entry.metadata()?;
+        if meta.is_file() && copy.rule.matches(&name) {
+            sources.push((name, entry.path(), meta));
+        }
+    }
+    if sources.is_empty() {
+        return Ok(0);
+    }
+    fs::create_dir_all(&copy.to)?;
+    let mut changed = 0;
+
+    if copy.rule.mirror {
+        for entry in fs::read_dir(&copy.to)?.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if copy.rule.matches(&name) && !sources.iter().any(|(s, ..)| s.eq_ignore_ascii_case(&name)) {
+                let path = entry.path();
+                if entry.file_type()?.is_dir() {
+                    fs::remove_dir_all(&path)?;
+                } else {
+                    fs::remove_file(&path)?;
+                }
+                changed += 1;
+            }
+        }
+    }
+
+    for (name, src, meta) in &sources {
+        let dest = copy.to.join(name);
+        let up_to_date = fs::metadata(&dest).is_ok_and(|d| {
+            d.is_file()
+                && d.len() == meta.len()
+                && match (meta.modified(), d.modified()) {
+                    (Ok(s), Ok(d)) => s <= d,
+                    _ => false,
+                }
+        });
+        if !up_to_date {
+            if fs::metadata(&dest).is_ok_and(|d| d.is_dir()) {
+                fs::remove_dir_all(&dest)?;
+            }
+            let tmp = copy.to.join(format!("{name}.rua-tmp"));
+            fs::copy(src, &tmp)?;
+            fs::rename(&tmp, &dest)?;
+            changed += 1;
+        }
+    }
+    Ok(changed)
 }
 
 /// `RUA.exe --launch ...`, from `main`. RUA has no console, so a failure goes
@@ -249,6 +345,76 @@ mod tests {
         let paths = fake_retrobat("missing", TABLE);
         let l = resolve(&paths, "switch2", "lichii", "g.xci").unwrap();
         assert!(matches!(run(&l), Err(LaunchError::Missing(_))));
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    fn copy_rule(paths: &RetroBatPaths, from: &str, files: &[&str], to: &str, mirror: bool) -> BiosCopy {
+        BiosCopy {
+            from: paths.rel(from),
+            to: paths.rel(to),
+            rule: BiosFiles {
+                from: from.into(),
+                files: files.iter().map(|f| f.to_string()).collect(),
+                to: "unused".into(),
+                mirror,
+            },
+        }
+    }
+
+    #[test]
+    fn copies_keys_from_the_bios_folder_once() {
+        let paths = fake_retrobat("keys", TABLE);
+        let keys = copy_rule(&paths, "bios/switch2", &["prod.keys", "title.keys"], "emulators/eglantine/user/keys", false);
+        assert_eq!(sync_bios(&keys).unwrap(), 0, "no bios folder yet: nothing to do");
+
+        fs::create_dir_all(&keys.from).unwrap();
+        fs::write(keys.from.join("prod.keys"), "a = 1").unwrap();
+        fs::write(keys.from.join("readme.txt"), "not a key").unwrap();
+        assert_eq!(sync_bios(&keys).unwrap(), 1);
+        assert_eq!(fs::read_to_string(keys.to.join("prod.keys")).unwrap(), "a = 1");
+        assert!(!keys.to.join("readme.txt").exists());
+        assert_eq!(sync_bios(&keys).unwrap(), 0, "already there");
+
+        fs::write(keys.from.join("prod.keys"), "a = 1\nb = 2").unwrap();
+        assert_eq!(sync_bios(&keys).unwrap(), 1, "changed key file copied again");
+        assert_eq!(fs::read_to_string(keys.to.join("prod.keys")).unwrap(), "a = 1\nb = 2");
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn mirrors_firmware_like_the_emulator_install() {
+        let paths = fake_retrobat("fw", TABLE);
+        let fw = copy_rule(&paths, "bios/switch2/firmware", &["*.nca"], "emulators/lichii/user/nand/system/Contents/registered", true);
+        // The emulator has an older firmware, one file as a folder
+        fs::create_dir_all(fw.to.join("old2.nca")).unwrap();
+        fs::write(fw.to.join("old1.nca"), "old").unwrap();
+        fs::write(fw.to.join("keep.txt"), "not firmware").unwrap();
+        assert_eq!(sync_bios(&fw).unwrap(), 0, "no firmware in bios: the emulator's stays");
+        assert!(fw.to.join("old1.nca").exists());
+
+        fs::create_dir_all(&fw.from).unwrap();
+        fs::write(fw.from.join("new1.nca"), "n1").unwrap();
+        fs::write(fw.from.join("new2.nca"), "n2").unwrap();
+        assert_eq!(sync_bios(&fw).unwrap(), 4);
+        let mut have: Vec<String> = fs::read_dir(&fw.to).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        have.sort();
+        assert_eq!(have, ["keep.txt", "new1.nca", "new2.nca"]);
+        assert_eq!(sync_bios(&fw).unwrap(), 0);
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn launch_brings_its_bios_rules() {
+        let table = TABLE.replace(r#""dataDir": "user" }"#, r#""dataDir": "user",
+          "biosFiles": [{ "from": "bios/switch2", "files": ["prod.keys"], "to": "user/keys" }] }"#);
+        let paths = fake_retrobat("rules", &table);
+        let l = resolve(&paths, "switch2", "lichii", "g.xci").unwrap();
+        assert_eq!(l.bios.len(), 1);
+        assert_eq!(l.bios[0].from, paths.rel("bios/switch2"));
+        assert_eq!(l.bios[0].to, paths.rel("emulators/lichii/user/keys"));
+        let evil = table.replace(r#""to": "user/keys""#, r#""to": "../../../Windows""#);
+        let paths = fake_retrobat("rules-evil", &evil);
+        assert!(matches!(resolve(&paths, "switch2", "lichii", "g.xci"), Err(LaunchError::Unsafe { .. })));
         fs::remove_dir_all(&paths.root).ok();
     }
 

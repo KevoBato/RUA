@@ -158,6 +158,7 @@ pub fn generate_launch_table(manifest: &AddonManifest) -> Result<String, Generat
                 executable: e.executable.clone(),
                 args: e.args.clone(),
                 data_dir: e.data_dir.clone(),
+                bios_files: e.bios_files.clone(),
             })
             .collect(),
     };
@@ -187,6 +188,14 @@ pub fn generate_addon_install_plan(
     let emulators = &manifest.retrobat.emulators;
     let emu_dirs: Vec<PathBuf> = emulators.iter().map(|e| paths.emulator_dir(e)).collect();
     let data_dirs = emulators.iter().filter_map(|e| e.data_path()).map(|d| paths.rel(&d));
+    // The bios folders the player fills, made so they're easy to find
+    let mut bios_dirs: Vec<PathBuf> = Vec::new();
+    for b in emulators.iter().flat_map(|e| &e.bios_files) {
+        let dir = paths.rel(&b.from);
+        if !bios_dirs.contains(&dir) {
+            bios_dirs.push(dir);
+        }
+    }
     let launch_dir = paths.launch_dir();
     let launch_table = paths.launch_table(system);
     let sidecar_cfg = paths.sidecar_systems_cfg();
@@ -209,6 +218,7 @@ pub fn generate_addon_install_plan(
             .cloned()
             .chain([paths.roms_dir(manifest)])
             .chain(data_dirs)
+            .chain(bios_dirs)
             .chain([launch_dir])
             .collect(),
         files_to_write: vec![
@@ -273,6 +283,12 @@ mod tests {
             executable: format!("{id}.exe"),
             args: vec!["-g".into(), "{rom}".into()],
             data_dir: Some("user".into()),
+            bios_files: vec![crate::manifest::BiosFiles {
+                from: "bios/switch2".into(),
+                files: vec!["prod.keys".into()],
+                to: "user/keys".into(),
+                mirror: false,
+            }],
         }
     }
 
@@ -345,7 +361,7 @@ mod tests {
     fn install_plan_covers_both_emulators_and_avoids_system_dir() {
         let paths = RetroBatPaths::new("C:/RetroBat");
         let plan = generate_addon_install_plan(&paths, &sample_manifest()).expect("plan");
-        for want in ["emulators/eglantine", "emulators/lichii", "emulators/eglantine/user", "emulators/lichii/user", "roms/switch2"] {
+        for want in ["emulators/eglantine", "emulators/lichii", "emulators/eglantine/user", "emulators/lichii/user", "bios/switch2", "roms/switch2"] {
             assert!(plan.directories_to_create.contains(&paths.rel(want)), "plan lacks {want}");
         }
         for p in &plan.directories_to_create {

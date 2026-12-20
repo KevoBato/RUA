@@ -103,6 +103,24 @@ command that starts with a quoted `.bat` and has more quoted arguments loses its
 outer quotes and never runs. A failed launch is written to
 `user\rua\launch\last-error.log`.
 
+## Keys and firmware
+
+Players keep their own Switch 2 files in RetroBat's bios folder, in one place
+for both emulators:
+
+```
+RetroBat\bios\switch2\prod.keys          (and title.keys)
+RetroBat\bios\switch2\firmware\*.nca      (the firmware's files, unzipped)
+```
+
+Before each game, `RUA.exe --launch` copies them where the emulator reads them
+(each emulator's `biosFiles` in the manifest): the keys to `user\keys`, the
+firmware to `user\nand\system\Contents\registered`. A key file is copied
+when it's new or changed. The firmware folder is mirrored as the emulators' own
+"Install firmware" does: `.nca` files that aren't in the bios folder are
+removed. While a bios folder is empty RUA changes nothing, so an emulator keeps
+what it has.
+
 ## Checked, and not yet
 
 - RUA doesn't install add-ons yet: there is no download, extract or file-writing step.
