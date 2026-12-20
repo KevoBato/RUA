@@ -7,29 +7,28 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <aside class="nav">
-    <div class="brand">RUA</div>
-    <nav>
-      <button class="tab active" data-view="games">Games</button>
-      <button class="tab" data-view="utilities">Utilities</button>
-      <button class="tab" data-view="developer">Developer</button>
-      <hr>
-      <button class="tab" data-view="installed">Installed</button>
-      <button class="tab" data-view="updates">Updates</button>
-      <button class="tab" data-view="settings">Settings</button>
-    </nav>
+  <aside class="side">
+    <div class="logo">
+      <img src="logo.png" alt="">
+      <div>
+        <strong>RUA</strong>
+        <small>Unofficial Add-ons</small>
+      </div>
+    </div>
+
+    <nav id="nav" class="nav"></nav>
+
+    <div class="side-foot">
+      <button id="retrobat-chip" class="chip-status" type="button">
+        <span class="dot"></span>
+        <span id="retrobat-text">RetroBat not set</span>
+      </button>
+      <button id="big-picture" class="nav-item" type="button" data-icon="tv">Big Picture Mode</button>
+      <button id="settings-link" class="nav-item" type="button" data-view="settings" data-icon="settings">Settings</button>
+    </div>
   </aside>
 
-  <main>
-    <header class="bar">
-      <span id="retrobat-status" class="status">RetroBat: Not connected</span>
-      <button id="big-picture" class="ghost" title="Big Picture (F11)">Big Picture (F11)</button>
-    </header>
-    <section id="view" class="view">
-      <h1 id="view-title">Games</h1>
-      <p class="empty">No add-ons yet.</p>
-    </section>
-  </main>
+  <main id="main" class="main"></main>
 
   <script src="app.js"></script>
 </body>

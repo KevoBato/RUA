@@ -6,6 +6,7 @@
   "subcategory": "emulator",
   "version": "0.1.0-nightly",
   "status": "experimental",
+  "description": "An early Switch 2 emulator, set up as its own RetroBat system with its own ROM, save and BIOS folders.",
   "source": {
     "type": "direct-release",
     "url": "https://example.invalid/releases/eglantine-win-x64.zip",
