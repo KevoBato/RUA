@@ -4,19 +4,31 @@ use crate::manifest::AddonManifest;
 use crate::retrobat::RetroBatPaths;
 use crate::verifier::{check_requirements, PreflightReport};
 
-/// Manifests shipped inside the app. Later these come from a signed catalog.
-const BUNDLED_MANIFESTS: &[&str] = &[
-    include_str!("../../manifests/switch.manifest.json"),
-    include_str!("../../manifests/switch2.manifest.json"),
-];
-
-/// Every bundled manifest that parses and validates.
+/// The add-ons in the catalog built into this RUA.
 #[cfg_attr(feature = "tauri-app", tauri::command)]
 pub fn list_bundled_manifests() -> Vec<AddonManifest> {
-    BUNDLED_MANIFESTS
-        .iter()
-        .filter_map(|json| validate_manifest_json(json.to_string()).ok())
-        .collect()
+    crate::catalog::built_in().valid_manifests()
+}
+
+/// What's open from this RetroBat: EmulationStation, and the add-on's
+/// emulators when one is given.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn running_status(retrobat_root: String, manifest_json: Option<String>) -> Result<crate::running::RunningStatus, String> {
+    let manifest = manifest_json.map(validate_manifest_json).transpose()?;
+    Ok(crate::running::status(&RetroBatPaths::new(retrobat_root), manifest.as_ref()))
+}
+
+/// Asks an open EmulationStation to reload its systems. Returns whether it
+/// was open.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn refresh_emulation_station(retrobat_root: String) -> bool {
+    crate::running::reload_emulation_station(&RetroBatPaths::new(retrobat_root))
+}
+
+/// This RUA's version.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn app_version() -> String {
+    crate::selfupdate::current_version().to_string()
 }
 
 /// The RetroBat folder RUA was started for, if any, which the UI takes over

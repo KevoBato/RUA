@@ -1,0 +1,235 @@
+{
+  "manifests": [
+    {
+      "category": "games",
+      "description": "Gets the Switch emulators for RetroBat's own Switch system. RetroBat already has the system and runs the emulators, but doesn't ship them: RUA downloads Eden and Ryujinx from their official sites and puts them where RetroBat looks for them, keeping RetroBat's settings and your saves. Put your keys and firmware in RetroBat's bios folder and RUA gives them to both emulators.",
+      "id": "switch",
+      "name": "Switch",
+      "requirements": {
+        "minRamGb": 8,
+        "minVramGb": 4,
+        "os": "windows-x64"
+      },
+      "retrobat": {
+        "biosHints": [
+          "bios/switch/prod.keys",
+          "bios/switch/title.keys",
+          "bios/switch/firmware/"
+        ],
+        "builtinSystem": true,
+        "emulators": [
+          {
+            "biosFiles": [
+              {
+                "files": [
+                  "prod.keys",
+                  "title.keys"
+                ],
+                "from": "bios/switch",
+                "to": "user/keys"
+              },
+              {
+                "files": [
+                  "*.nca"
+                ],
+                "from": "bios/switch/firmware",
+                "mirror": true,
+                "to": "user/nand/system/Contents/registered"
+              }
+            ],
+            "dataDir": "user",
+            "dataSubdirs": [
+              "config"
+            ],
+            "emulatorDir": "emulators/eden",
+            "executable": "eden.exe",
+            "id": "eden",
+            "name": "Eden",
+            "source": {
+              "asset": "Eden-Windows-v*-amd64-clang-pgo.zip",
+              "downloadHosts": [
+                "stable.eden-emu.dev"
+              ],
+              "host": "git.eden-emu.dev",
+              "repo": "eden-emu/eden",
+              "type": "forgejo-release"
+            },
+            "version": "stable"
+          },
+          {
+            "biosFiles": [
+              {
+                "files": [
+                  "prod.keys",
+                  "title.keys"
+                ],
+                "from": "bios/switch",
+                "to": "saves/switch/ryujinx/portable/system",
+                "toRoot": true
+              },
+              {
+                "files": [
+                  "*.nca"
+                ],
+                "from": "bios/switch/firmware",
+                "layout": "nca-folder",
+                "mirror": true,
+                "to": "saves/switch/ryujinx/portable/bis/system/Contents/registered",
+                "toRoot": true
+              }
+            ],
+            "emulatorDir": "emulators/ryujinx",
+            "executable": "Ryujinx.exe",
+            "id": "ryujinx",
+            "keep": [
+              "Configure Ryujinx.bat",
+              "portable"
+            ],
+            "name": "Ryujinx",
+            "source": {
+              "asset": "ryujinx-*-win_x64.zip",
+              "host": "git.ryujinx.app",
+              "repo": "projects/Ryubing",
+              "type": "forgejo-release"
+            },
+            "version": "stable"
+          }
+        ],
+        "requiresBios": true,
+        "romExtensions": [
+          ".nsp",
+          ".xci",
+          ".nca",
+          ".nro",
+          ".nso",
+          ".kip"
+        ],
+        "systemId": "switch"
+      },
+      "schemaVersion": "1.0",
+      "status": "beta",
+      "subcategory": "emulator",
+      "version": "0.1.0",
+      "warnings": [
+        "Bring your own legally dumped keys, firmware and games. Put prod.keys and title.keys in RetroBat\\bios\\switch and the firmware's .nca files in RetroBat\\bios\\switch\\firmware. RUA copies them into Eden and Ryujinx when it installs them, and again with Copy keys and firmware after you change them.",
+        "Eden and Ryujinx publish no checksums: RUA downloads only from their official sites, over HTTPS."
+      ]
+    },
+    {
+      "category": "games",
+      "description": "Switch 2 emulation for RetroBat, set up as its own system with its own ROM folder. Comes with two emulators, Eglantine and Lichii: Eglantine runs games unless you pick Lichii in EmulationStation, for the whole system or one game. Each runs portable, keeping its saves, settings and keys in its own user folder inside RetroBat.",
+      "id": "switch2",
+      "name": "Switch 2",
+      "requirements": {
+        "minRamGb": 16,
+        "minVramGb": 8,
+        "os": "windows-x64"
+      },
+      "retrobat": {
+        "biosHints": [
+          "bios/switch2/prod.keys",
+          "bios/switch2/firmware/"
+        ],
+        "emulators": [
+          {
+            "args": [
+              "-f",
+              "-g",
+              "{rom}"
+            ],
+            "biosFiles": [
+              {
+                "files": [
+                  "prod.keys",
+                  "title.keys"
+                ],
+                "from": "bios/switch2",
+                "to": "user/keys"
+              },
+              {
+                "files": [
+                  "*.nca"
+                ],
+                "from": "bios/switch2/firmware",
+                "mirror": true,
+                "to": "user/nand/system/Contents/registered"
+              }
+            ],
+            "dataDir": "user",
+            "dataSubdirs": [
+              "config"
+            ],
+            "emulatorDir": "emulators/eglantine",
+            "executable": "eglantine.exe",
+            "id": "eglantine",
+            "name": "Eglantine",
+            "source": {
+              "asset": "eglantine_daily-*_windows-x86_64.zip",
+              "prerelease": true,
+              "repo": "Eglantine-Community/Eglantine",
+              "type": "github-release"
+            },
+            "version": "daily"
+          },
+          {
+            "args": [
+              "-f",
+              "-g",
+              "{rom}"
+            ],
+            "biosFiles": [
+              {
+                "files": [
+                  "prod.keys",
+                  "title.keys"
+                ],
+                "from": "bios/switch2",
+                "to": "user/keys"
+              },
+              {
+                "files": [
+                  "*.nca"
+                ],
+                "from": "bios/switch2/firmware",
+                "mirror": true,
+                "to": "user/nand/system/Contents/registered"
+              }
+            ],
+            "dataDir": "user",
+            "dataSubdirs": [
+              "config"
+            ],
+            "emulatorDir": "emulators/lichii",
+            "executable": "lichii.exe",
+            "id": "lichii",
+            "name": "Lichii",
+            "source": {
+              "asset": "lichii-windows-x86_64.zip",
+              "prerelease": false,
+              "repo": "zortos293/lichii",
+              "type": "github-release"
+            },
+            "version": "stable"
+          }
+        ],
+        "requiresBios": true,
+        "romExtensions": [
+          ".nsp",
+          ".xci",
+          ".nsz"
+        ],
+        "systemId": "switch2"
+      },
+      "schemaVersion": "1.0",
+      "status": "experimental",
+      "subcategory": "emulator",
+      "version": "0.1.0-nightly",
+      "warnings": [
+        "Experimental emulation: expect crashes, shader compilation stutter, and incomplete compatibility.",
+        "Bring your own legally dumped firmware, keys, and games. Put prod.keys and title.keys in RetroBat\\bios\\switch2 and the firmware's .nca files in RetroBat\\bios\\switch2\\firmware; RUA gives them to both emulators before each game."
+      ]
+    }
+  ],
+  "schema": 1,
+  "sequence": 1
+}

@@ -554,3 +554,9 @@ label.check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 
 label.check input { margin-top: 3px; accent-color: #e05a4f; }
 .panel .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .lib-item .tag { margin-left: 8px; }
+
+/* RUA's own update, above the RetroBat chip */
+.app-update { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.app-update .btn { padding: 7px 12px; font-size: 13px; }
+.app-update small { color: var(--dim); }
+.app-update .bad { color: #ff9b8f; }

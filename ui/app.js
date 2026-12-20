@@ -80,7 +80,82 @@ const state = {
   updates: new Map(),
   // The add-on whose Uninstall is being confirmed
   confirmUninstall: null,
+  // Where the catalog came from: { sequence, source, error }
+  catalogInfo: null,
+  version: "",
+  // RUA's own update: { current, latest, available, url, canApply, error }
+  appUpdate: null,
+  // RUA updating itself: { done, total, error }
+  appJob: null,
 };
+
+// ---- the catalog and RUA's own updates ----
+
+async function loadCatalog() {
+  try {
+    const c = await call("load_catalog", { retrobatRoot: state.retrobatOk ? state.retrobatRoot : null });
+    if (c.manifests.length) state.manifests = c.manifests;
+    state.catalogInfo = { sequence: c.sequence, source: c.source, error: c.error };
+  } catch (e) {
+    state.catalogInfo = { error: errorText(e) };
+  }
+  render();
+}
+
+async function checkAppUpdate() {
+  state.appUpdate = "checking";
+  drawAppUpdate();
+  try {
+    state.appUpdate = await call("check_app_update");
+  } catch (e) {
+    state.appUpdate = { available: false, error: errorText(e) };
+  }
+  drawAppUpdate();
+  if (state.route.page === "settings") render();
+}
+
+window.__TAURI__?.event?.listen("rua-selfupdate", ({ payload: p }) => {
+  if (p.kind === "bytes" && state.appJob) {
+    state.appJob.done = p.done;
+    state.appJob.total = p.total;
+    drawAppUpdate();
+  }
+});
+
+async function updateApp() {
+  if (state.appJob && !state.appJob.error) return;
+  state.appJob = { done: 0, total: null, error: null };
+  drawAppUpdate();
+  try {
+    // RUA closes and the new one opens when this works
+    await call("apply_app_update");
+  } catch (e) {
+    state.appJob.error = errorText(e);
+    drawAppUpdate();
+  }
+}
+
+// The box above the RetroBat chip, shown when a newer RUA is out
+function drawAppUpdate() {
+  const box = document.getElementById("app-update");
+  const u = state.appUpdate;
+  const j = state.appJob;
+  if (!u || u === "checking" || !u.available) {
+    box.replaceChildren();
+    return;
+  }
+  const pct = j?.total ? Math.round((j.done / j.total) * 100) : null;
+  box.replaceChildren(el("div", { class: "app-update" },
+    el("strong", {}, `RUA ${u.latest} is out`),
+    j && !j.error
+      ? el("div", {}, el("div", { class: "bar" }, el("span", { style: { width: `${pct ?? 0}%` } })),
+        el("small", {}, pct === null ? "Starting…" : pct < 100 ? `Downloading · ${pct}%` : "Checking and restarting…"))
+      : el("div", { class: "row" },
+        u.canApply
+          ? el("button", { class: "btn primary", type: "button", on: { click: updateApp } }, icon("download"), "Update RUA")
+          : el("small", {}, "Download it from GitHub: this RUA isn't in a RetroBat folder, so it can't update itself.")),
+    j?.error && el("small", { class: "bad" }, j.error)));
+}
 
 const builtin = (m) => !!m.retrobat.builtinSystem;
 
@@ -104,9 +179,10 @@ async function startUninstall(m, deleteData) {
   try {
     await call("uninstall_addon", { retrobatRoot: state.retrobatRoot, addonId: m.id, deleteData });
     state.job.done = true;
+    const refreshed = !builtin(m) && await call("refresh_emulation_station", { retrobatRoot: state.retrobatRoot }).catch(() => false);
     state.job.step = builtin(m)
       ? `${m.name} is uninstalled. RetroBat's ${m.retrobat.systemId} system is still there, without these emulators.`
-      : `${m.name} is uninstalled. Restart RetroBat and the ${m.retrobat.systemId} system is gone; your games in roms\\${m.retrobat.systemId} are still there.`;
+      : `${m.name} is uninstalled${refreshed ? ", and RetroBat has dropped the " + m.retrobat.systemId + " system" : ""}. Your games in roms\\${m.retrobat.systemId} are still there.`;
   } catch (e) {
     state.job.done = true;
     state.job.error = errorText(e);
@@ -157,9 +233,11 @@ async function startInstall(m) {
   try {
     await call("install_addon", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) });
     state.job.done = true;
+    const refreshed = !builtin(m) && await call("refresh_emulation_station", { retrobatRoot: state.retrobatRoot }).catch(() => false);
     state.job.step = builtin(m)
       ? `${m.name} is installed. RetroBat's ${m.retrobat.systemId} system can run games with ${m.retrobat.emulators.map((e) => e.name).join(" and ")} now.`
-      : `${m.name} is installed. Restart RetroBat to see the ${m.retrobat.systemId} system.`;
+      : refreshed ? `${m.name} is installed, and RetroBat is showing the ${m.retrobat.systemId} system now.`
+      : `${m.name} is installed. Start RetroBat to see the ${m.retrobat.systemId} system.`;
   } catch (e) {
     state.job.done = true;
     state.job.error = errorText(e);
@@ -670,6 +748,7 @@ function settingsPage() {
     localStorage.setItem("rua.retrobatRoot", state.retrobatRoot);
     await checkRetroBat();
     await loadInstalled();
+    loadCatalog();
     note.className = state.retrobatOk ? "note" : "bad";
     note.style.margin = "10px 0 0";
     note.textContent = !state.retrobatRoot ? "Cleared."
@@ -713,7 +792,27 @@ function settingsPage() {
           el("button", { class: "btn", type: "button", on: { click: browse } }, icon("folder"), "Browse…"),
           el("button", { class: "btn primary", type: "button", on: { click: save } }, "Check"))),
       note),
+    aboutPanel(),
   ];
+}
+
+function aboutPanel() {
+  const u = state.appUpdate;
+  const c = state.catalogInfo;
+  const updateLine = !u || u === "checking" ? "Checking for a newer RUA…"
+    : u.error ? `Couldn't check for a newer RUA: ${u.error}`
+    : u.available ? `RUA ${u.latest} is out.` : "This is the newest RUA.";
+  const catalogLine = !c ? "Loading the catalog…"
+    : `Catalog ${c.sequence ?? "?"} (${{ online: "just fetched", saved: "fetched earlier", "built-in": "built into RUA" }[c.source] || c.source})`
+      + (c.error ? `. Couldn't get the online one: ${c.error}` : "");
+  return el("div", { class: "panel", style: { maxWidth: "720px" } },
+    el("h3", {}, `RUA ${state.version}`),
+    el("p", {}, updateLine),
+    el("p", { class: "note" }, catalogLine),
+    el("p", { class: "note" }, "The catalog and RUA's own updates are only used when they're signed with RUA's key."),
+    el("div", { class: "row" },
+      el("button", { class: "btn", type: "button", on: { click: () => { checkAppUpdate(); loadCatalog(); } } }, icon("download"), "Check now"),
+      u?.available && u.canApply && el("button", { class: "btn primary", type: "button", on: { click: updateApp } }, "Update RUA")));
 }
 
 // ---------------------------------------------------------------- shell
@@ -762,6 +861,7 @@ document.addEventListener("keydown", (e) => {
 (async () => {
   try {
     state.manifests = await call("list_bundled_manifests");
+    state.version = await call("app_version").catch(() => "");
   } catch (e) {
     mainEl.replaceChildren(emptyState("alert", "Couldn't load the catalog", errorText(e)));
     return;
@@ -777,4 +877,7 @@ document.addEventListener("keydown", (e) => {
   await checkRetroBat();
   await loadInstalled();
   render();
+  // Then the online catalog and RUA's own updates, without holding up the page
+  loadCatalog();
+  checkAppUpdate();
 })();

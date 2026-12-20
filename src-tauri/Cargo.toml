@@ -27,9 +27,18 @@ thiserror = "1.0"
 ureq = { version = "2", features = ["json"] }
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Checking the catalog and RUA's own updates against the project's signing key
+ed25519-dalek = "2"
+# Which programs are running from the RetroBat folder
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 tauri = { version = "2", optional = true , features = [] }
 # Folder picker for the RetroBat folder
 tauri-plugin-dialog = { version = "2", optional = true }
+
+[dev-dependencies]
+# examples/rua-sign.rs makes the signing key
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
 
 [build-dependencies]
 tauri-build = { version = "2", optional = true , features = [] }

@@ -1,0 +1,2 @@
+# Signed files: their bytes must stay exactly as signed
+catalog/* -text

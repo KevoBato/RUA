@@ -22,3 +22,16 @@ Remove-Item -Recurse -Force $stage
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 "Built $zip"
 "SHA-256 $hash"
+
+# Signed with the project's key when it's on this PC: RUA only updates
+# itself to a release whose zip has a matching .sig
+$key = Join-Path $env:USERPROFILE ".rua-signing\rua-signing.key"
+if (Test-Path $key) {
+    Push-Location src-tauri
+    cargo run -q --example rua-sign -- sign $key $zip
+    $signed = $LASTEXITCODE
+    Pop-Location
+    if ($signed -ne 0) { throw "signing failed" }
+} else {
+    "Not signed: no key at $key (RUA won't update itself to this build)"
+}

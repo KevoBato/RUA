@@ -31,6 +31,8 @@ pub enum InstallError {
     NoSuchSystem(String),
     #[error("{0} isn't installed with RUA")]
     NotInstalled(String),
+    #[error("{0} is open: close it first")]
+    Running(String),
     #[error("couldn't reach {host} for {repo}: {reason}")]
     Forge { host: String, repo: String, reason: String },
     #[error("couldn't reach GitHub for {repo}: {reason}")]
@@ -585,6 +587,10 @@ fn install_addon_inner(
     if !manifest.retrobat.builtin_system && retrobat_has_it {
         return Err(InstallError::SystemExists(system.clone()));
     }
+    let open = crate::running::status(paths, Some(manifest)).emulators;
+    if !open.is_empty() {
+        return Err(InstallError::Running(open.join(", ")));
+    }
     let step = |emulator: &str, step: &str, detail: String| {
         progress(Progress::Step { emulator: emulator.to_string(), step: step.to_string(), detail })
     };
@@ -745,6 +751,10 @@ pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool)
     let manifest = &record.manifest;
     manifest.validate().map_err(|e| InstallError::Invalid(e.to_string()))?;
 
+    let open = crate::running::status(paths, Some(manifest)).emulators;
+    if !open.is_empty() {
+        return Err(InstallError::Running(open.join(", ")));
+    }
     // A folder whose files are open can't be renamed on Windows
     for emu in &manifest.retrobat.emulators {
         let target = paths.emulator_dir(emu);

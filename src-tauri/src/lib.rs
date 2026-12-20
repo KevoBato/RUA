@@ -1,4 +1,5 @@
 
+pub mod catalog;
 pub mod commands;
 pub mod generator;
 pub mod install;
@@ -7,6 +8,9 @@ pub mod manifest;
 pub mod portable;
 pub mod retrobat;
 pub mod rollback;
+pub mod running;
+pub mod selfupdate;
+pub mod trust;
 pub mod verifier;
 
 /// Installs an add-on in the background, sending `rua-install` events with
@@ -74,6 +78,43 @@ async fn sync_bios_files(retrobat_root: String, addon_id: String) -> Result<usiz
     .await
 }
 
+/// The newest add-on catalog RUA can trust (see `catalog::load`).
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+async fn load_catalog(retrobat_root: Option<String>) -> Result<catalog::LoadedCatalog, String> {
+    blocking(move || {
+        let paths = retrobat_root.filter(|r| !r.trim().is_empty()).map(retrobat::RetroBatPaths::new);
+        Ok(catalog::load(paths.as_ref(), true))
+    })
+    .await
+}
+
+/// Whether there's a newer signed RUA on GitHub.
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+async fn check_app_update() -> Result<selfupdate::AppUpdate, String> {
+    blocking(|| Ok(selfupdate::check(std::env::current_exe().ok().as_deref()))).await
+}
+
+/// Downloads the newest RUA, puts it in place, starts it and closes this one.
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+async fn apply_app_update(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri::Emitter;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let handle = app.clone();
+    let version = blocking({
+        let exe = exe.clone();
+        move || selfupdate::apply(&exe, &|p| {
+            let _ = handle.emit("rua-selfupdate", p);
+        })
+    })
+    .await?;
+    std::process::Command::new(&exe).spawn().map_err(|e| format!("RUA {version} is in place, but didn't start: {e}"))?;
+    app.exit(0);
+    Ok(version)
+}
+
 /// Starts the RUA desktop app (`cargo tauri dev`, or the `rua` binary).
 #[cfg(feature = "tauri-app")]
 pub fn run() {
@@ -91,6 +132,10 @@ pub fn run() {
             // Portable inside RetroBat (emulators\rua\RUA.exe): keep the
             // window's data next to the exe, and keep RUA in RetroBat's menu
             let exe = std::env::current_exe().ok();
+            // What an update left behind: the old RUA.exe
+            if let Some(e) = exe.as_deref() {
+                selfupdate::clean_up(e);
+            }
             if let Some((exe, root)) = exe.as_deref().and_then(|e| Some((e, portable::retrobat_root_from_exe(e)?))) {
                 if let Some(dir) = exe.parent() {
                     window = window.data_directory(dir.join("data"));
@@ -112,6 +157,12 @@ pub fn run() {
             commands::preview_install_plan,
             commands::check_preflight,
             commands::installed_addons,
+            commands::running_status,
+            commands::refresh_emulation_station,
+            commands::app_version,
+            load_catalog,
+            check_app_update,
+            apply_app_update,
             install_addon,
             check_updates,
             uninstall_addon,
