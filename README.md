@@ -44,6 +44,12 @@ npm run dev      # the desktop app, with reload
 npm run build    # an NSIS installer in src-tauri/target/release/bundle
 ```
 
+To start RUA pointed at a particular RetroBat (it is then saved in Settings):
+
+```powershell
+$env:RUA_RETROBAT = "C:\Users\you\Desktop\RUIWORK"; npm run dev
+```
+
 The core alone, without Tauri:
 
 ```powershell

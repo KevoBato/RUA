@@ -513,6 +513,14 @@ document.addEventListener("keydown", (e) => {
     mainEl.replaceChildren(emptyState("alert", "Couldn't load the catalog", errorText(e)));
     return;
   }
+  // RUA_RETROBAT at startup wins over the saved folder, and is saved
+  try {
+    const given = await call("startup_retrobat_root");
+    if (given) {
+      state.retrobatRoot = given;
+      localStorage.setItem("rua.retrobatRoot", given);
+    }
+  } catch { /* older core: keep the saved folder */ }
   await checkRetroBat();
   render();
 })();

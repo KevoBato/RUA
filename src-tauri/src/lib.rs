@@ -13,6 +13,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::list_bundled_manifests,
+            commands::startup_retrobat_root,
             commands::validate_manifest_json,
             commands::detect_retrobat_install,
             commands::preview_sidecar_cfg,

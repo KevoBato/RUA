@@ -1,4 +1,5 @@
-use crate::generator::{generate_addon_install_plan, generate_sidecar_systems_cfg, InstallPlan};
+
+use crate::generator::{generate_addon_install_plan, generate_sidecar_systems_cfg, InstallPlan};
 use crate::manifest::AddonManifest;
 use crate::retrobat::RetroBatPaths;
 use crate::verifier::{check_requirements, PreflightReport};
@@ -13,6 +14,13 @@ pub fn list_bundled_manifests() -> Vec<AddonManifest> {
         .iter()
         .filter_map(|json| validate_manifest_json(json.to_string()).ok())
         .collect()
+}
+
+/// The RetroBat folder given at startup in RUA_RETROBAT, if any. The UI takes
+/// it over the saved one, so RUA can be pointed at a test install.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn startup_retrobat_root() -> Option<String> {
+    std::env::var("RUA_RETROBAT").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 /// Validates a manifest JSON string against schema v1.0 rules.
