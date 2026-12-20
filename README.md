@@ -59,6 +59,9 @@ folder (Settings), preview an install plan and preview `es_systems_rua.cfg`
 ## Not verified yet
 
 - The core compiles and `cargo test` passes, but nothing has run against a real RetroBat 8.x install.
-- The `%HOME%\..\roms\<system>` paths in the generated `es_systems_rua.cfg` assume
-  RetroBat's `%HOME%` is its `emulationstation` folder: check that on a real install.
+- Checked against RetroBat 8.4.1: `%HOME%` and `~` are its `emulationstation` folder,
+  so the generated `~\..\roms\<system>` and `%HOME%\..\emulators\...` paths match
+  RetroBat's own es_systems.cfg. Not yet proven: that RetroBat's EmulationStation
+  loads `es_systems_rua.cfg` (Batocera's ES, which it is built from, loads every
+  `es_systems_*.cfg` in that folder).
 - The original spec this was written to (`UA_Spec.md`, v0.1.1-draft) is not in the repo.

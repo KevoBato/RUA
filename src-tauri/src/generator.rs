@@ -1,4 +1,5 @@
-use std::fs;
+
+use std::fs;
 use std::io;
 use std::path::PathBuf;
 
@@ -12,6 +13,8 @@ use crate::retrobat::RetroBatPaths;
 pub enum GeneratorError {
     #[error("manifest validation failed for {id}: {reason}")]
     InvalidManifest { id: String, reason: String },
+    #[error("RetroBat already has a \"{system}\" system: {id} must use another system id")]
+    SystemExists { id: String, system: String },
     #[error("I/O error writing {path}: {source}")]
     Io {
         path: String,
@@ -52,6 +55,8 @@ pub fn escape_xml(input: &str) -> String {
 }
 
 /// Renders a single `<system>` XML entry for `es_systems_rua.cfg`.
+/// Same conventions as RetroBat 8.4's own es_systems.cfg: `~` and `%HOME%` are
+/// the `emulationstation` folder, so `..` from there is the RetroBat root.
 pub fn render_system_entry(manifest: &AddonManifest) -> String {
     let sys_id = escape_xml(&manifest.retrobat.system_id);
     let name = escape_xml(&manifest.name);
@@ -69,7 +74,7 @@ pub fn render_system_entry(manifest: &AddonManifest) -> String {
         r#"  <system>
     <name>{sys_id}</name>
     <fullname>{name}</fullname>
-    <path>%HOME%\..\roms\{sys_id}</path>
+    <path>~\..\roms\{sys_id}</path>
     <extension>{exts}</extension>
     <command>"%HOME%\..\{emu_dir}\{exe}" "%ROM%"</command>
     <platform>{sys_id}</platform>
@@ -147,6 +152,14 @@ pub fn generate_addon_install_plan(
         });
     }
 
+    let system = &manifest.retrobat.system_id;
+    if paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system)) {
+        return Err(GeneratorError::SystemExists {
+            id: manifest.id.clone(),
+            system: system.clone(),
+        });
+    }
+
     let emu_dir = paths.emulator_dir(manifest);
     let roms_dir = paths.roms_dir(manifest);
     let saves_rel = manifest
@@ -154,7 +167,7 @@ pub fn generate_addon_install_plan(
         .saves_dir
         .clone()
         .unwrap_or_else(|| format!("saves/{}/{}", manifest.retrobat.system_id, manifest.id));
-    let saves_dir = paths.root.join(saves_rel);
+    let saves_dir = paths.rel(&saves_rel);
     let launch_dir = paths.user_rua_dir().join("launch");
     let launch_script = launch_dir.join(format!("{}.bat", manifest.id));
     let sidecar_cfg = paths.sidecar_systems_cfg();
@@ -253,6 +266,8 @@ mod tests {
         assert!(xml.contains("<fullname>Eglantine &amp; Friends</fullname>"));
         assert!(xml.contains("<extension>.nsp .xci</extension>"));
         assert!(xml.contains("emulators\\eglantine\\eglantine.exe"));
+        assert!(xml.contains(r"<path>~\..\roms\switch2</path>"));
+        assert!(xml.contains(r#"<command>"%HOME%\..\emulators\eglantine\eglantine.exe" "%ROM%"</command>"#));
     }
 
     #[test]
@@ -263,6 +278,17 @@ mod tests {
         assert!(bat.contains(r#"set "RUA_EMU_DIR=%RETROBAT_ROOT%\emulators\eglantine""#));
         assert!(bat.contains(r#"set "RUA_SAVES_DIR=%RETROBAT_ROOT%\saves\switch2\switch2-eglantine""#));
         assert!(bat.contains("\"%RUA_EMU_DIR%\\eglantine.exe\" %*\r\n"));
+    }
+
+    #[test]
+    fn refuses_a_system_retrobat_already_has() {
+        let root = std::env::temp_dir().join(format!("rua-test-{}", std::process::id()));
+        let es = root.join("emulationstation").join(".emulationstation");
+        std::fs::create_dir_all(&es).unwrap();
+        std::fs::write(es.join("es_systems.cfg"), "<systemList><system><name>switch2</name></system></systemList>").unwrap();
+        let err = generate_addon_install_plan(&RetroBatPaths::new(&root), &sample_manifest());
+        std::fs::remove_dir_all(&root).ok();
+        assert!(matches!(err, Err(GeneratorError::SystemExists { .. })));
     }
 
     #[test]
