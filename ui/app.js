@@ -425,13 +425,41 @@ function settingsPage() {
   };
   input.addEventListener("keydown", (e) => e.key === "Enter" && save());
 
+  // Windows folder picker (Tauri dialog plugin); picking a folder checks it right away
+  const browse = async () => {
+    const dialog = window.__TAURI__?.dialog;
+    if (!dialog) {
+      note.className = "bad";
+      note.textContent = "The folder picker only works in the RUA app.";
+      return;
+    }
+    try {
+      const picked = await dialog.open({
+        directory: true,
+        multiple: false,
+        title: "Choose your RetroBat folder",
+        defaultPath: input.value.trim() || undefined,
+      });
+      if (typeof picked === "string" && picked) {
+        input.value = picked;
+        await save();
+      }
+    } catch (e) {
+      note.className = "bad";
+      note.textContent = errorText(e);
+    }
+  };
+
   return [
     el("h1", { class: "page-title" }, "Settings"),
     el("p", { class: "page-sub" }, "Where RetroBat lives, and how RUA looks."),
     el("div", { class: "panel", style: { maxWidth: "720px" } },
       el("div", { class: "field" },
         el("label", {}, "RetroBat folder"),
-        el("div", { class: "inline" }, input, el("button", { class: "btn primary", type: "button", on: { click: save } }, "Check"))),
+        el("div", { class: "inline" },
+          input,
+          el("button", { class: "btn", type: "button", on: { click: browse } }, icon("folder"), "Browse…"),
+          el("button", { class: "btn primary", type: "button", on: { click: save } }, "Check"))),
       note),
     el("div", { class: "panel", style: { maxWidth: "720px" } },
       el("h3", {}, "Big Picture Mode"),

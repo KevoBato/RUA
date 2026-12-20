@@ -1,7 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the RUA window may do: Tauri's core defaults plus RUA's own commands.",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "description": "What the RUA window may do: Tauri's core defaults, RUA's own commands, and the open dialog (folder picker).",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open"
+  ]
 }

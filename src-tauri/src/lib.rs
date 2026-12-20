@@ -1,4 +1,5 @@
-pub mod commands;
+
+pub mod commands;
 pub mod generator;
 pub mod manifest;
 pub mod retrobat;
@@ -9,6 +10,7 @@ pub mod verifier;
 #[cfg(feature = "tauri-app")]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::list_bundled_manifests,
             commands::validate_manifest_json,
