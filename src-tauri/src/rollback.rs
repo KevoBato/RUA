@@ -1,4 +1,3 @@
-
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -6,26 +5,39 @@ use serde::{Deserialize, Serialize};
 use crate::manifest::AddonManifest;
 use crate::retrobat::RetroBatPaths;
 
+/// One folder or file saved before an update, and where it came from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupItem {
+    pub source: PathBuf,
+    pub backup: PathBuf,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotRecord {
     pub addon_id: String,
     pub previous_version: String,
     pub timestamp: String,
-    pub emulator_source: PathBuf,
-    pub emulator_backup: PathBuf,
-    pub sidecar_source: PathBuf,
-    pub sidecar_backup: PathBuf,
+    /// Each emulator's folder, under `emulators/<emulator id>` in the backup.
+    pub emulators: Vec<BackupItem>,
+    pub launch_table: BackupItem,
+    pub sidecar: BackupItem,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RollbackPlan {
     pub addon_id: String,
-    pub restore_emulator_from: PathBuf,
-    pub restore_emulator_to: PathBuf,
-    pub restore_sidecar_from: PathBuf,
-    pub restore_sidecar_to: PathBuf,
+    /// The snapshot's items, each copied back where it came from.
+    pub restore: Vec<RestoreItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreItem {
+    pub from: PathBuf,
+    pub to: PathBuf,
 }
 
 /// Plans a transactional backup snapshot under `user/rua/backups/<id>/<timestamp>/`,
@@ -41,24 +53,41 @@ pub fn plan_backup(
         .join("backups")
         .join(&manifest.id)
         .join(timestamp);
+    let system = &manifest.retrobat.system_id;
     SnapshotRecord {
         addon_id: manifest.id.clone(),
         previous_version: installed_version.to_string(),
         timestamp: timestamp.to_string(),
-        emulator_source: paths.emulator_dir(manifest),
-        emulator_backup: backup_root.join("emulator"),
-        sidecar_source: paths.sidecar_systems_cfg(),
-        sidecar_backup: backup_root.join("es_systems_rua.cfg"),
+        emulators: manifest
+            .retrobat
+            .emulators
+            .iter()
+            .map(|e| BackupItem {
+                source: paths.emulator_dir(e),
+                backup: backup_root.join("emulators").join(&e.id),
+            })
+            .collect(),
+        launch_table: BackupItem {
+            source: paths.launch_table(system),
+            backup: backup_root.join(format!("{system}.json")),
+        },
+        sidecar: BackupItem {
+            source: paths.sidecar_systems_cfg(),
+            backup: backup_root.join("es_systems_rua.cfg"),
+        },
     }
 }
 
 /// Produces the reverse restore plan from a previously recorded snapshot.
 pub fn plan_rollback(snapshot: &SnapshotRecord) -> RollbackPlan {
+    let items = snapshot
+        .emulators
+        .iter()
+        .chain([&snapshot.launch_table, &snapshot.sidecar]);
     RollbackPlan {
         addon_id: snapshot.addon_id.clone(),
-        restore_emulator_from: snapshot.emulator_backup.clone(),
-        restore_emulator_to: snapshot.emulator_source.clone(),
-        restore_sidecar_from: snapshot.sidecar_backup.clone(),
-        restore_sidecar_to: snapshot.sidecar_source.clone(),
+        restore: items
+            .map(|i| RestoreItem { from: i.backup.clone(), to: i.source.clone() })
+            .collect(),
     }
 }

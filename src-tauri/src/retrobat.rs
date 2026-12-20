@@ -1,7 +1,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::manifest::AddonManifest;
+use crate::manifest::{AddonManifest, EmulatorSpec};
 
 // The sidecar `<system>` XML is rendered (and escaped) in generator.rs.
 
@@ -33,8 +33,18 @@ impl RetroBatPaths {
         path.split('/').filter(|p| !p.is_empty()).fold(self.root.clone(), |acc, p| acc.join(p))
     }
 
-    pub fn emulator_dir(&self, manifest: &AddonManifest) -> PathBuf {
-        self.rel(&manifest.retrobat.emulator_dir)
+    pub fn emulator_dir(&self, emulator: &EmulatorSpec) -> PathBuf {
+        self.rel(&emulator.emulator_dir)
+    }
+
+    /// RUA's launch tables, one per add-on system: `user\rua\launch`.
+    pub fn launch_dir(&self) -> PathBuf {
+        self.user_rua_dir().join("launch")
+    }
+
+    /// The launch table `RUA.exe --launch <system>` reads.
+    pub fn launch_table(&self, system_id: &str) -> PathBuf {
+        self.launch_dir().join(format!("{system_id}.json"))
     }
 
     /// RetroBat's own es_systems.cfg (the sidecar sits next to it).

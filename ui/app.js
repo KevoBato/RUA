@@ -326,14 +326,11 @@ function addonPage(route) {
     ["Status", cap(m.status)],
     ["Category", `${CATEGORY[m.category]} · ${m.subcategory}`],
     ["System", m.retrobat.systemId],
-    ["Emulator folder", m.retrobat.emulatorDir],
-    ["Program", m.retrobat.executable],
+    ["Emulators", m.retrobat.emulators.map((e) => e.name).join(", ")],
     ["ROM types", m.retrobat.romExtensions.join(" ")],
     ["BIOS / keys", m.retrobat.requiresBios ? "You supply them" : "Not needed"],
-    ["Saves", m.retrobat.savesDir || `saves/${m.retrobat.systemId}/${m.id}`],
     r.minRamGb && ["Memory", `${r.minRamGb} GB or more`],
     r.minVramGb && ["Video memory", `${r.minVramGb} GB or more`],
-    ["Source", m.source.type.replace("-", " ")],
   ].filter(Boolean);
 
   const right = el("aside", { class: "panel" },
@@ -351,11 +348,33 @@ function overviewTab(m) {
     el("div", { class: "panel" },
       el("h3", {}, "About"),
       el("p", {}, m.description || "No description yet."),
-      el("p", { class: "note" }, `Installs to ${m.retrobat.emulatorDir} and adds a “${m.retrobat.systemId}” system to EmulationStation through RUA's own es_systems_rua.cfg.`)),
+      el("p", { class: "note" }, `Adds a “${m.retrobat.systemId}” system to EmulationStation through RUA's own es_systems_rua.cfg.`)),
+    emulatorsPanel(m),
     m.warnings.length > 0 && el("div", { class: "panel" },
       el("h3", {}, "Before you install"),
       el("ul", { class: "warn-list" }, m.warnings.map((w) => el("li", {}, icon("alert"), el("span", {}, w))))),
   ];
+}
+
+function emulatorsPanel(m) {
+  const sys = m.retrobat.systemId;
+  const many = m.retrobat.emulators.length > 1;
+  return el("div", { class: "panel" },
+    el("h3", {}, many ? `${m.retrobat.emulators.length} emulators` : "Emulator"),
+    many && el("p", { class: "note" },
+      `${m.retrobat.emulators[0].name} runs games unless you pick another in EmulationStation, for the whole system or for one game.`),
+    el("div", { class: "emu-list" }, m.retrobat.emulators.map((e, i) =>
+      el("div", { class: "emu" },
+        el("div", { class: "emu-head" },
+          el("strong", {}, e.name),
+          i === 0 && many && el("span", { class: "tag" }, "Default"),
+          el("span", { class: "emu-ver" }, `v${e.version}`)),
+        el("dl", { class: "facts" }, [
+          ["Folder", e.emulatorDir],
+          ["Program", e.executable],
+          ["Saves", e.savesDir || `saves/${sys}/${e.id}`],
+          ["Source", e.source.type.replace("-", " ")],
+        ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))))));
 }
 
 function planTab(m) {

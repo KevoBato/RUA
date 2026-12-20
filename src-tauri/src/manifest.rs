@@ -25,7 +25,6 @@ pub struct AddonManifest {
     pub version: String,
     pub status: Status,
     pub description: Option<String>,
-    pub source: SourceSpec,
     pub retrobat: RetroBatSpec,
     pub requirements: Option<Requirements>,
     #[serde(default)]
@@ -62,13 +61,56 @@ pub struct SourceSpec {
 #[serde(rename_all = "camelCase")]
 pub struct RetroBatSpec {
     pub system_id: String,
-    pub emulator_dir: String,
-    pub executable: String,
     pub rom_extensions: Vec<String>,
     pub requires_bios: bool,
     #[serde(default)]
     pub bios_hints: Vec<String>,
+    /// The emulators this system can run games with, the default first. Each
+    /// shows in EmulationStation's emulator choice for the system and its games.
+    pub emulators: Vec<EmulatorSpec>,
+}
+
+/// The most emulators one add-on can bring.
+pub const MAX_EMULATORS: usize = 8;
+
+/// One emulator of an add-on's system.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmulatorSpec {
+    /// EmulationStation's name for it (`eglantine`), also its id in RUA.
+    pub id: String,
+    /// What people see (`Eglantine`).
+    pub name: String,
+    pub version: String,
+    pub source: SourceSpec,
+    pub emulator_dir: String,
+    pub executable: String,
+    /// Its command line, with `{rom}` where the game goes.
+    #[serde(default = "default_args")]
+    pub args: Vec<String>,
+    /// Defaults to `saves/<systemId>/<id>`.
     pub saves_dir: Option<String>,
+}
+
+fn default_args() -> Vec<String> {
+    vec![ROM_ARG.to_string()]
+}
+
+/// Where the game's path goes in [`EmulatorSpec::args`].
+pub const ROM_ARG: &str = "{rom}";
+
+impl EmulatorSpec {
+    /// `saves_dir`, or the default `saves/<system>/<id>`.
+    pub fn saves_dir_or_default(&self, system_id: &str) -> String {
+        self.saves_dir.clone().unwrap_or_else(|| format!("saves/{system_id}/{}", self.id))
+    }
+}
+
+impl AddonManifest {
+    /// The emulator EmulationStation uses unless the player picks another.
+    pub fn default_emulator(&self) -> &EmulatorSpec {
+        &self.retrobat.emulators[0]
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -104,30 +146,22 @@ impl AddonManifest {
         if self.subcategory.is_empty() || self.subcategory.len() > 64 || !is_plain(&self.subcategory) {
             return Err(bad("subcategory", &self.subcategory));
         }
-        if !matches!(
-            self.source.source_type.as_str(),
-            "direct-release" | "github-release" | "local-archive"
-        ) {
-            return Err(bad("source.type", &self.source.source_type));
-        }
-        if self.source.sha256.len() != 64
-            || !self.source.sha256.chars().all(|c| c.is_ascii_hexdigit())
-        {
-            return Err(ManifestError::InvalidSha256(self.source.sha256.clone()));
-        }
-
         let rb = &self.retrobat;
         if !is_system_id(&rb.system_id) {
             return Err(bad("retrobat.systemId", &rb.system_id));
         }
-        if !rb.emulator_dir.starts_with("emulators/") {
-            return Err(ManifestError::InvalidEmulatorDir(rb.emulator_dir.clone()));
+        if rb.emulators.is_empty() || rb.emulators.len() > MAX_EMULATORS {
+            return Err(bad("retrobat.emulators", &format!("{} emulators (1 to {MAX_EMULATORS})", rb.emulators.len())));
         }
-        if !is_safe_rel_path(&rb.emulator_dir) {
-            return Err(bad("retrobat.emulatorDir", &rb.emulator_dir));
-        }
-        if !is_file_name(&rb.executable) {
-            return Err(bad("retrobat.executable", &rb.executable));
+        for (i, emu) in rb.emulators.iter().enumerate() {
+            emu.validate()?;
+            let earlier = &rb.emulators[..i];
+            if earlier.iter().any(|e| e.id == emu.id) {
+                return Err(bad("retrobat.emulators.id", &emu.id));
+            }
+            if earlier.iter().any(|e| e.emulator_dir.eq_ignore_ascii_case(&emu.emulator_dir)) {
+                return Err(bad("retrobat.emulators.emulatorDir", &emu.emulator_dir));
+            }
         }
         if rb.rom_extensions.is_empty() {
             return Err(bad("retrobat.romExtensions", ""));
@@ -138,14 +172,61 @@ impl AddonManifest {
                 return Err(bad("retrobat.romExtensions", ext));
             }
         }
-        if let Some(saves) = &rb.saves_dir {
-            if !is_safe_rel_path(saves) {
-                return Err(bad("retrobat.savesDir", saves));
-            }
-        }
         for hint in &rb.bios_hints {
             if !is_safe_rel_path(hint.trim_end_matches('/')) {
                 return Err(bad("retrobat.biosHints", hint));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl EmulatorSpec {
+    /// Every value here ends up in a path, in `es_systems_rua.cfg` or on the
+    /// emulator's command line.
+    pub fn validate(&self) -> Result<(), ManifestError> {
+        let bad = |field: &'static str, value: &str| ManifestError::InvalidField {
+            field,
+            value: value.to_string(),
+        };
+        if !is_system_id(&self.id) || self.id.len() > 64 {
+            return Err(bad("emulators.id", &self.id));
+        }
+        if self.name.is_empty() || self.name.chars().count() > 80 || has_control(&self.name) {
+            return Err(bad("emulators.name", &self.name));
+        }
+        if self.version.is_empty() || self.version.len() > 64 || !is_plain(&self.version) {
+            return Err(bad("emulators.version", &self.version));
+        }
+        if !matches!(
+            self.source.source_type.as_str(),
+            "direct-release" | "github-release" | "local-archive"
+        ) {
+            return Err(bad("emulators.source.type", &self.source.source_type));
+        }
+        if self.source.sha256.len() != 64
+            || !self.source.sha256.chars().all(|c| c.is_ascii_hexdigit())
+        {
+            return Err(ManifestError::InvalidSha256(self.source.sha256.clone()));
+        }
+        if !self.emulator_dir.starts_with("emulators/") {
+            return Err(ManifestError::InvalidEmulatorDir(self.emulator_dir.clone()));
+        }
+        if !is_safe_rel_path(&self.emulator_dir) {
+            return Err(bad("emulators.emulatorDir", &self.emulator_dir));
+        }
+        if !is_file_name(&self.executable) {
+            return Err(bad("emulators.executable", &self.executable));
+        }
+        if self.args.len() > 32
+            || self.args.iter().any(|a| a.is_empty() || a.len() > 256 || has_control(a) || a.contains('"'))
+            || self.args.iter().filter(|a| a.contains(ROM_ARG)).count() != 1
+        {
+            return Err(bad("emulators.args", &self.args.join(" ")));
+        }
+        if let Some(saves) = &self.saves_dir {
+            if !is_safe_rel_path(saves) || !saves.starts_with("saves/") {
+                return Err(bad("emulators.savesDir", saves));
             }
         }
         Ok(())
@@ -170,7 +251,7 @@ fn is_kebab_id(s: &str) -> bool {
 }
 
 /// `^[a-z0-9][a-z0-9_-]*$`
-fn is_system_id(s: &str) -> bool {
+pub(crate) fn is_system_id(s: &str) -> bool {
     let mut chars = s.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit())
         && s.len() <= 64
@@ -178,7 +259,7 @@ fn is_system_id(s: &str) -> bool {
 }
 
 /// A plain file name such as `eglantine.exe`: no folders, no quotes.
-fn is_file_name(s: &str) -> bool {
+pub(crate) fn is_file_name(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 128
         && s != "."
@@ -190,7 +271,7 @@ fn is_file_name(s: &str) -> bool {
 
 /// A relative path inside the RetroBat root, `/`-separated: every part a plain
 /// name, never `..`, no drive letters, backslashes or leading slash.
-fn is_safe_rel_path(s: &str) -> bool {
+pub(crate) fn is_safe_rel_path(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 260
         && !s.starts_with('/')
@@ -213,21 +294,44 @@ mod tests {
 
     #[test]
     fn sample_manifest_is_valid() {
-        sample().validate().expect("valid");
+        let m = sample();
+        m.validate().expect("valid");
+        let ids: Vec<_> = m.retrobat.emulators.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, ["eglantine", "lichii"]);
+        assert_eq!(m.default_emulator().id, "eglantine");
+    }
+
+    #[test]
+    fn needs_one_to_eight_distinct_emulators() {
+        let mut m = sample();
+        m.retrobat.emulators.clear();
+        assert!(m.validate().is_err());
+
+        let mut m = sample();
+        m.retrobat.emulators[1].id = "eglantine".into();
+        assert!(m.validate().is_err(), "same id twice");
+
+        let mut m = sample();
+        m.retrobat.emulators[1].emulator_dir = "emulators/Eglantine".into();
+        assert!(m.validate().is_err(), "same folder twice");
+
+        let mut m = sample();
+        m.retrobat.emulators[0].args = vec!["-f".into()];
+        assert!(m.validate().is_err(), "no {{rom}}");
     }
 
     #[test]
     fn refuses_paths_that_leave_the_root() {
         let mut m = sample();
-        m.retrobat.emulator_dir = "emulators/../system".into();
+        m.retrobat.emulators[1].emulator_dir = "emulators/../system".into();
         assert!(m.validate().is_err());
 
         let mut m = sample();
-        m.retrobat.saves_dir = Some("../../Windows".into());
+        m.retrobat.emulators[0].saves_dir = Some("saves/../../Windows".into());
         assert!(m.validate().is_err());
 
         let mut m = sample();
-        m.retrobat.executable = "..\\evil.exe".into();
+        m.retrobat.emulators[0].executable = "..\\evil.exe".into();
         assert!(m.validate().is_err());
     }
 
@@ -238,7 +342,11 @@ mod tests {
         assert!(m.validate().is_err());
 
         let mut m = sample();
-        m.retrobat.executable = "a\" & calc.exe".into();
+        m.retrobat.emulators[1].executable = "a\" & calc.exe".into();
+        assert!(m.validate().is_err());
+
+        let mut m = sample();
+        m.retrobat.emulators[0].args = vec!["-g".into(), "\"{rom}\" & calc".into()];
         assert!(m.validate().is_err());
 
         let mut m = sample();

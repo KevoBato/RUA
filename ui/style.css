@@ -524,3 +524,12 @@ input { font: inherit; color: inherit; }
   .hero-poster { display: none; }
   .detail-head .hero-poster { display: block; }
 }
+
+/* Emulators an add-on brings */
+.emu-list { display: grid; gap: 10px; margin-top: 12px; }
+.emu { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: rgba(255,255,255,.02); }
+.emu-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.emu-head strong { font-size: 15px; }
+.emu-head .tag { padding: 2px 8px; font-size: 11px; color: var(--accent); border-color: var(--accent); }
+.emu-ver { margin-left: auto; color: var(--muted); font-size: 12px; }
+.emu .facts div:first-child { border-top: 0; }

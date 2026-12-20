@@ -1,6 +1,7 @@
 
 pub mod commands;
 pub mod generator;
+pub mod launch;
 pub mod manifest;
 pub mod portable;
 pub mod retrobat;

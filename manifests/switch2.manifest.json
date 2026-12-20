@@ -6,16 +6,9 @@
   "subcategory": "emulator",
   "version": "0.1.0-nightly",
   "status": "experimental",
-  "description": "Switch 2 emulation for RetroBat, set up as its own system with its own ROM, save and BIOS folders. Starts with the Eglantine emulator; more Switch 2 emulators will join it.",
-  "source": {
-    "type": "direct-release",
-    "url": "https://example.invalid/releases/eglantine-win-x64.zip",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
-  },
+  "description": "Switch 2 emulation for RetroBat, set up as its own system with its own ROM, save and BIOS folders. Comes with two emulators, Eglantine and Lichii: Eglantine runs games unless you pick Lichii in EmulationStation, for the whole system or one game.",
   "retrobat": {
     "systemId": "switch2",
-    "emulatorDir": "emulators/eglantine",
-    "executable": "eglantine.exe",
     "romExtensions": [
       ".nsp",
       ".xci",
@@ -25,7 +18,36 @@
     "biosHints": [
       "bios/switch2/"
     ],
-    "savesDir": "saves/switch2/eglantine"
+    "emulators": [
+      {
+        "id": "eglantine",
+        "name": "Eglantine",
+        "version": "0.1.0-nightly",
+        "source": {
+          "type": "direct-release",
+          "url": "https://example.invalid/releases/eglantine-win-x64.zip",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "emulatorDir": "emulators/eglantine",
+        "executable": "eglantine.exe",
+        "args": ["{rom}"],
+        "savesDir": "saves/switch2/eglantine"
+      },
+      {
+        "id": "lichii",
+        "name": "Lichii",
+        "version": "0.1.0-nightly",
+        "source": {
+          "type": "github-release",
+          "url": "https://example.invalid/releases/lichii-win-x64.zip",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "emulatorDir": "emulators/lichii",
+        "executable": "lichii.exe",
+        "args": ["{rom}"],
+        "savesDir": "saves/switch2/lichii"
+      }
+    ]
   },
   "requirements": {
     "os": "windows-x64",

@@ -32,11 +32,14 @@ delete `emulators\rua` and that one file.
 ### Core modules (`src-tauri/src`)
 
 - `manifest.rs`: manifest types and `validate()`, which mirrors the schema. Every
-  value that ends up in a path, in XML or in a `.bat` wrapper is checked, so a
-  manifest can't point outside the RetroBat root or inject commands.
+  value that ends up in a path, in XML or on an emulator's command line is
+  checked, so a manifest can't point outside the RetroBat root or inject commands.
 - `retrobat.rs`: the RetroBat 8.x paths RUA uses.
-- `generator.rs`: the sidecar `es_systems_rua.cfg`, the `user/rua/launch/<id>.bat`
-  wrappers, and the install plan (dry-run list of what an install touches).
+- `generator.rs`: the sidecar `es_systems_rua.cfg`, the launch tables
+  `user/rua/launch/<system>.json`, and the install plan (dry-run list of what an
+  install touches).
+- `launch.rs`: `RUA.exe --launch <system> <emulator> <game>`, what EmulationStation
+  runs for a game in an add-on system; starts the emulator picked for it.
 - `verifier.rs`: SHA-256 comparison, RAM/VRAM pre-flight, BIOS hint presence checks.
 - `rollback.rs`: backup and rollback plans under `user/rua/backups/<id>/<timestamp>/`.
 - `commands.rs`: the functions the UI will call (Tauri commands with the
@@ -78,6 +81,28 @@ Tauri sits behind the `tauri-app` feature, which `tauri.conf.json` turns on for
 folder (Settings), preview an install plan and preview `es_systems_rua.cfg`
 (Developer). It doesn't install anything yet.
 
+## Add-ons with several emulators
+
+An add-on is one RetroBat system that can bring several emulators. The Switch 2
+add-on comes with Eglantine and Lichii. RUA lists them in the system's
+`es_systems_rua.cfg` entry the way RetroBat lists its own, so EmulationStation's
+emulator choice works as usual: the first (Eglantine) runs games unless the
+player picks another for the whole system or for one game.
+
+The entry's command runs RUA itself:
+
+```
+"%HOME%\..\emulators\rua\RUA.exe" --launch switch2 %EMULATOR% %ROM%
+```
+
+RUA reads `user\rua\launch\switch2.json`, which says where each emulator is,
+its command line (`args`, with `{rom}` for the game) and its saves folder, then
+starts the emulator picked and waits for it. `%ROM%` is unquoted on purpose:
+EmulationStation quotes it itself. RUA rather than a `.bat`: in RetroBat 8.4.1 a
+command that starts with a quoted `.bat` and has more quoted arguments loses its
+outer quotes and never runs. A failed launch is written to
+`user\rua\launch\last-error.log`.
+
 ## Checked, and not yet
 
 - RUA doesn't install add-ons yet: there is no download, extract or file-writing step.
@@ -90,4 +115,10 @@ folder (Settings), preview an install plan and preview `es_systems_rua.cfg`
   `es_systems_rua.cfg` next to it: a test system written in RUA's format showed
   up as a visible system with its game (checked through ES's local API,
   `http://127.0.0.1:1234/systems`).
+- Tested in RetroBat 8.4.1 with stand-in programs for Eglantine and Lichii:
+  EmulationStation shows the Switch 2 system (with the theme's own Switch 2 art),
+  runs `RUA.exe --launch`, and RUA starts Eglantine by default and Lichii when
+  it's picked, each with the game path as one argument, in its own folder.
+- The two emulators' real download URLs, checksums and command lines (`args`)
+  are placeholders: `{rom}` alone until they're checked against real builds.
 - The original spec this was written to (`UA_Spec.md`, v0.1.1-draft) is not in the repo.
