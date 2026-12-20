@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0",
-  "id": "switch2-eglantine",
-  "name": "Eglantine (Switch 2 Experimental)",
+  "id": "switch2",
+  "name": "Switch 2",
   "category": "games",
   "subcategory": "emulator",
   "version": "0.1.0-nightly",
   "status": "experimental",
-  "description": "An early Switch 2 emulator, set up as its own RetroBat system with its own ROM, save and BIOS folders.",
+  "description": "Switch 2 emulation for RetroBat, set up as its own system with its own ROM, save and BIOS folders. Starts with the Eglantine emulator; more Switch 2 emulators will join it.",
   "source": {
     "type": "direct-release",
     "url": "https://example.invalid/releases/eglantine-win-x64.zip",
@@ -33,7 +33,7 @@
     "minVramGb": 8
   },
   "warnings": [
-    "Experimental emulator: expect crashes, shader compilation stutter, and incomplete compatibility.",
+    "Experimental emulation: expect crashes, shader compilation stutter, and incomplete compatibility.",
     "Bring your own legally dumped firmware, keys, and games."
   ]
 }

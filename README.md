@@ -25,7 +25,7 @@ delete `emulators\rua` and that one file.
 | Path | What it is |
 | --- | --- |
 | `schemas/manifest.schema.json` | JSON Schema (draft 2020-12) for add-on manifests, `schemaVersion: "1.0"` |
-| `manifests/` | Add-on manifests (`switch2-eglantine.manifest.json` is a sample with a placeholder URL and checksum) |
+| `manifests/` | Add-on manifests (`switch2.manifest.json`, the Switch 2 add-on, is a sample with a placeholder URL and checksum) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
 | `ui/` | Desktop UI (`index.html`, `style.css`, `app.js`) |
 

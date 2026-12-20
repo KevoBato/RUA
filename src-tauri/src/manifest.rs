@@ -207,7 +207,7 @@ mod tests {
     use super::*;
 
     fn sample() -> AddonManifest {
-        serde_json::from_str(include_str!("../../manifests/switch2-eglantine.manifest.json"))
+        serde_json::from_str(include_str!("../../manifests/switch2.manifest.json"))
             .expect("sample manifest parses")
     }
 
