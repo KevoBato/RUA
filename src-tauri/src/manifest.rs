@@ -102,6 +102,11 @@ pub struct EmulatorSpec {
     /// settings and keys when it exists (its portable mode, such as `user`).
     /// RUA creates it, and keeps it when the emulator is updated.
     pub data_dir: Option<String>,
+    /// Folders RUA makes inside `data_dir`, such as `config`: Eglantine asks
+    /// on its first start whether to import another Eden install's data
+    /// unless `user\config` already exists.
+    #[serde(default)]
+    pub data_subdirs: Vec<String>,
     /// Files RUA copies from RetroBat's `bios` folder into the emulator
     /// before every game, such as keys and firmware.
     #[serde(default)]
@@ -283,6 +288,14 @@ impl EmulatorSpec {
         if let Some(data) = &self.data_dir {
             if !is_safe_rel_path(data) {
                 return Err(bad("emulators.dataDir", data));
+            }
+        }
+        if (!self.data_subdirs.is_empty() && self.data_dir.is_none()) || self.data_subdirs.len() > 16 {
+            return Err(bad("emulators.dataSubdirs", &self.data_subdirs.join(" ")));
+        }
+        for d in &self.data_subdirs {
+            if !is_safe_rel_path(d) {
+                return Err(bad("emulators.dataSubdirs", d));
             }
         }
         if self.bios_files.len() > 8 {

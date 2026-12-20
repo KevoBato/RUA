@@ -73,3 +73,9 @@ pub fn check_preflight(
     let manifest = validate_manifest_json(manifest_json)?;
     Ok(check_requirements(manifest.requirements.as_ref(), ram_gb, vram_gb))
 }
+
+/// What RUA has installed in this RetroBat (`user\\rua\\installed.json`).
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn installed_addons(retrobat_root: String) -> crate::install::InstalledState {
+    crate::install::read_installed(&RetroBatPaths::new(retrobat_root))
+}

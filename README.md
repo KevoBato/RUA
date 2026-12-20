@@ -103,6 +103,27 @@ command that starts with a quoted `.bat` and has more quoted arguments loses its
 outer quotes and never runs. A failed launch is written to
 `user\rua\launch\last-error.log`.
 
+## Installing
+
+The add-on page's **Install** button installs every emulator of the add-on
+(`src-tauri/src/install.rs`):
+
+1. Finds the release: for `github-release` sources, the newest release of the
+   repo with a file matching `asset` (pre-releases only when `prerelease`).
+   Only that repo's own release files, and only ones GitHub lists a SHA-256 for.
+2. Downloads it to `user\rua\downloads`, checking the SHA-256 as it goes. A
+   download that already matches is reused, so a retry doesn't fetch it again.
+3. Unzips it to `user\rua\tmp`, refusing entries that point outside the folder.
+4. Swaps it in: an existing `emulators\<emulator>` moves to
+   `user\rua\backups\<add-on>\<emulator>` (one backup each), and its data
+   folder (`user`) moves into the new copy, so saves, settings and keys stay.
+5. Once every emulator is in: the ROM and bios folders, the launch table,
+   `es_systems_rua.cfg`, and `user\rua\installed.json` (what's installed, with
+   each file's version and SHA-256). Then the downloads are deleted.
+
+If a step fails, nothing already in place is lost, the system files aren't
+touched, and the temporary files are removed. Install again to update.
+
 ## Keys and firmware
 
 Players keep their own Switch 2 files in RetroBat's bios folder, in one place
@@ -133,6 +154,16 @@ what it has.
   `es_systems_rua.cfg` next to it: a test system written in RUA's format showed
   up as a visible system with its game (checked through ES's local API,
   `http://127.0.0.1:1234/systems`).
+- Installed for real in RetroBat 8.4.1 (RUIWORK): Eglantine `daily-20261218`
+  and Lichii `build-715` (2026.12.1) from GitHub, checksums matching GitHub's.
+  From EmulationStation, RUA started each with a stand-in game file: both opened
+  portable (all their data in `emulators\<emulator>\user`) and reported the
+  file's bad header, so they got the game path. Eglantine's first start asked
+  to import another Eden install's data; RUA now makes `user\config` at install,
+  which is what that prompt checks for (not yet re-tested on a fresh install).
+  No real game or keys were used.
+- Not built yet: uninstalling, the Updates page (installing again updates),
+  and real-game checks of fullscreen and the keys/firmware copy.
 - Tested in RetroBat 8.4.1 with stand-in programs for Eglantine and Lichii:
   EmulationStation shows the Switch 2 system (with the theme's own Switch 2 art),
   runs `RUA.exe --launch`, and RUA starts Eglantine by default and Lichii when

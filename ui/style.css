@@ -533,3 +533,17 @@ input { font: inherit; color: inherit; }
 .emu-head .tag { padding: 2px 8px; font-size: 11px; color: var(--accent); border-color: var(--accent); }
 .emu-ver { margin-left: auto; color: var(--muted); font-size: 12px; }
 .emu .facts div:first-child { border-top: 0; }
+
+/* Installing */
+.cta-stack { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 200px; }
+.cta-stack small { text-align: center; font-size: 11px; }
+.btn[disabled] { opacity: .6; cursor: progress; }
+.panel.job { border-color: var(--accent); }
+.panel.job.ok { border-color: #4caf7a; }
+.panel.job.failed { border-color: #e05a4f; }
+.bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 6px 0 8px; }
+.bar span { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+.lib-list { display: grid; gap: 12px; }
+.lib-item { display: grid; grid-template-columns: 1fr minmax(240px, 40%); gap: 20px; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.lib-item > div { display: flex; flex-direction: column; gap: 4px; }
+.lib-item:hover { border-color: var(--accent); }

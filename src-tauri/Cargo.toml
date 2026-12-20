@@ -23,6 +23,10 @@ tauri-app = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog"]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
+# Installing: GitHub API and downloads (rustls, no OpenSSL), checksums, zips
+ureq = { version = "2", features = ["json"] }
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 tauri = { version = "2", optional = true , features = [] }
 # Folder picker for the RetroBat folder
 tauri-plugin-dialog = { version = "2", optional = true }

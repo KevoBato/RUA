@@ -37,6 +37,8 @@ pub struct LaunchEntry {
     /// The emulator's portable data folder inside its own, if it has one.
     #[serde(default)]
     pub data_dir: Option<String>,
+    #[serde(default)]
+    pub data_subdirs: Vec<String>,
     /// Keys, firmware and such, copied from RetroBat's `bios` folder first.
     #[serde(default)]
     pub bios_files: Vec<BiosFiles>,
@@ -72,6 +74,8 @@ pub struct Launch {
     pub args: Vec<String>,
     pub working_dir: PathBuf,
     pub data_dir: Option<PathBuf>,
+    /// Folders to make inside `data_dir` before starting.
+    pub data_subdirs: Vec<PathBuf>,
     pub bios: Vec<BiosCopy>,
 }
 
@@ -131,6 +135,9 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
             return Err(unsafe_("dataDir", data));
         }
     }
+    if entry.data_subdirs.iter().any(|d| !is_safe_rel_path(d)) || (!entry.data_subdirs.is_empty() && entry.data_dir.is_none()) {
+        return Err(unsafe_("dataSubdirs", &entry.data_subdirs.join(" ")));
+    }
     for b in &entry.bios_files {
         if b.validate().is_err() {
             return Err(unsafe_("biosFiles", &format!("{} -> {}", b.from, b.to)));
@@ -149,6 +156,12 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
         args: entry.args.iter().map(|a| a.replace(ROM_ARG, rom)).collect(),
         working_dir,
         data_dir: entry.data_dir.as_ref().map(|d| paths.rel(&format!("{}/{d}", entry.emulator_dir))),
+        data_subdirs: entry
+            .data_dir
+            .iter()
+            .flat_map(|d| entry.data_subdirs.iter().map(move |s| format!("{}/{d}/{s}", entry.emulator_dir)))
+            .map(|p| paths.rel(&p))
+            .collect(),
         bios: entry
             .bios_files
             .iter()
@@ -173,6 +186,9 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
     // The emulator only runs portable while its data folder exists
     if let Some(data) = &launch.data_dir {
         fs::create_dir_all(data).map_err(start)?;
+    }
+    for d in &launch.data_subdirs {
+        fs::create_dir_all(d).map_err(start)?;
     }
     for copy in &launch.bios {
         sync_bios(copy).map_err(|e| LaunchError::Bios {
@@ -305,7 +321,7 @@ mod tests {
         { "id": "eglantine", "emulatorDir": "emulators/eglantine", "executable": "eglantine.exe",
           "args": ["{rom}"] },
         { "id": "lichii", "emulatorDir": "emulators/lichii", "executable": "lichii.exe",
-          "args": ["-f", "-g", "{rom}"], "dataDir": "user" }
+          "args": ["-f", "-g", "{rom}"], "dataDir": "user", "dataSubdirs": ["config"] }
       ]
     }"#;
 
@@ -319,6 +335,7 @@ mod tests {
         assert_eq!(l.args, ["-f", "-g", rom]);
         assert_eq!(l.working_dir, paths.rel("emulators/lichii"));
         assert_eq!(l.data_dir, Some(paths.rel("emulators/lichii/user")));
+        assert_eq!(l.data_subdirs, [paths.rel("emulators/lichii/user/config")]);
         assert_eq!(resolve(&paths, "switch2", "eglantine", "g.xci").unwrap().data_dir, None);
         fs::remove_dir_all(&paths.root).ok();
     }
@@ -405,7 +422,7 @@ mod tests {
 
     #[test]
     fn launch_brings_its_bios_rules() {
-        let table = TABLE.replace(r#""dataDir": "user" }"#, r#""dataDir": "user",
+        let table = TABLE.replace(r#""dataSubdirs": ["config"] }"#, r#""dataSubdirs": ["config"],
           "biosFiles": [{ "from": "bios/switch2", "files": ["prod.keys"], "to": "user/keys" }] }"#);
         let paths = fake_retrobat("rules", &table);
         let l = resolve(&paths, "switch2", "lichii", "g.xci").unwrap();

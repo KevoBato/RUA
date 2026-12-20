@@ -158,6 +158,7 @@ pub fn generate_launch_table(manifest: &AddonManifest) -> Result<String, Generat
                 executable: e.executable.clone(),
                 args: e.args.clone(),
                 data_dir: e.data_dir.clone(),
+                data_subdirs: e.data_subdirs.clone(),
                 bios_files: e.bios_files.clone(),
             })
             .collect(),
@@ -283,6 +284,7 @@ mod tests {
             executable: format!("{id}.exe"),
             args: vec!["-g".into(), "{rom}".into()],
             data_dir: Some("user".into()),
+            data_subdirs: vec!["config".into()],
             bios_files: vec![crate::manifest::BiosFiles {
                 from: "bios/switch2".into(),
                 files: vec!["prod.keys".into()],

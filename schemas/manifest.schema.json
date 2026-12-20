@@ -252,6 +252,15 @@
                     }
                   }
                 }
+              },
+              "dataSubdirs": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)*$"
+                },
+                "description": "Folders RUA makes inside dataDir at install and before each game, such as config (stops Eglantine's first-start prompt to import another Eden install's data)."
               }
             }
           }

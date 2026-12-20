@@ -38,6 +38,9 @@
           "{rom}"
         ],
         "dataDir": "user",
+        "dataSubdirs": [
+          "config"
+        ],
         "biosFiles": [
           {
             "from": "bios/switch2",
@@ -75,6 +78,9 @@
           "{rom}"
         ],
         "dataDir": "user",
+        "dataSubdirs": [
+          "config"
+        ],
         "biosFiles": [
           {
             "from": "bios/switch2",

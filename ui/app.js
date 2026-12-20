@@ -71,7 +71,74 @@ const state = {
   retrobatRoot: localStorage.getItem("rua.retrobatRoot") || "",
   retrobatOk: false,
   catalog: { query: "", category: "all", sort: "az", hideExperimental: false, noBios: false },
+  // id -> what RUA installed (user\rua\installed.json)
+  installed: new Map(),
+  // The install running now: { id, name, step, bytes, error, done }
+  job: null,
 };
+
+// ---- installing ----
+
+async function loadInstalled() {
+  state.installed = new Map();
+  if (!state.retrobatOk) return;
+  try {
+    const s = await call("installed_addons", { retrobatRoot: state.retrobatRoot });
+    for (const a of s.addons) state.installed.set(a.manifest.id, a);
+  } catch { /* nothing installed */ }
+}
+
+window.__TAURI__?.event?.listen("rua-install", ({ payload: p }) => {
+  if (!state.job) return;
+  if (p.kind === "step") {
+    state.job.step = p.detail;
+    if (p.step !== "downloading") state.job.bytes = null;
+  } else if (p.kind === "bytes") {
+    state.job.bytes = p;
+  }
+  drawJob();
+});
+
+async function startInstall(m) {
+  if (state.job && !state.job.done) return;
+  state.job = { id: m.id, name: m.name, step: "Starting…", bytes: null, error: null, done: false };
+  render();
+  try {
+    await call("install_addon", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) });
+    state.job.done = true;
+    state.job.step = `${m.name} is installed. Restart RetroBat to see the ${m.retrobat.systemId} system.`;
+  } catch (e) {
+    state.job.done = true;
+    state.job.error = errorText(e);
+  }
+  await loadInstalled();
+  render();
+}
+
+const mb = (n) => `${(n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0)} MB`;
+
+// The install panel, drawn in place so progress doesn't redraw the page
+let jobEl = null;
+function jobPanel(m) {
+  if (!state.job || state.job.id !== m.id) return null;
+  jobEl = el("div", { class: "panel job" });
+  drawJob();
+  return jobEl;
+}
+
+function drawJob() {
+  const j = state.job;
+  if (!jobEl || !j) return;
+  const b = j.bytes;
+  const pct = b && b.total ? Math.min(100, Math.round((b.done / b.total) * 100)) : null;
+  jobEl.className = "panel job" + (j.error ? " failed" : j.done ? " ok" : "");
+  jobEl.replaceChildren(...[
+    el("h3", {}, j.error ? "Install failed" : j.done ? "Installed" : `Installing ${j.name}`),
+    el("p", { class: j.error ? "bad" : "" }, j.error || j.step),
+    !j.done && b && el("div", { class: "bar" }, el("span", { style: { width: `${pct ?? 0}%` } })),
+    !j.done && b && el("p", { class: "note" }, b.total ? `${mb(b.done)} of ${mb(b.total)} · ${pct}%` : mb(b.done)),
+  ].filter(Boolean));
+}
 
 const mainEl = document.getElementById("main");
 
@@ -307,9 +374,7 @@ function addonPage(route) {
         el("h1", { class: "detail-title" }, m.name),
         el("p", { class: "meta" }, `${cap(m.subcategory)} · v${m.version}`),
         el("div", { class: "tags" }, needsTags(m))),
-      el("div", { class: "detail-cta" },
-        el("button", { class: "btn primary big", type: "button", on: { click: () => setTab("plan") } },
-          icon("plan"), "Preview install"))));
+      el("div", { class: "detail-cta" }, installButton(m, setTab))));
 
   const tabs = el("div", { class: "tabs" },
     [["overview", "Overview"], ["plan", "Install plan"], ["sidecar", "System entry"]].map(([key, label]) =>
@@ -339,8 +404,25 @@ function addonPage(route) {
   return [hero, tabs, el("div", { class: "detail-body" }, left, right)];
 }
 
+function installButton(m, setTab) {
+  const busy = state.job && !state.job.done;
+  if (!state.retrobatOk) {
+    return el("button", { class: "btn primary big", type: "button", on: { click: () => go({ page: "settings" }) } },
+      icon("folder"), "Connect RetroBat");
+  }
+  const have = state.installed.get(m.id);
+  return el("div", { class: "cta-stack" },
+    el("button", {
+      class: "btn primary big", type: "button", disabled: busy,
+      on: { click: () => { setTab("overview"); startInstall(m); } },
+    }, icon("download"), busy && state.job.id === m.id ? "Installing…" : have ? "Update" : "Install"),
+    have && el("small", { class: "note" }, `Installed: ${have.emulators.map((e) => `${e.id} ${e.version}`).join(", ")}`),
+    el("button", { class: "btn", type: "button", on: { click: () => setTab("plan") } }, icon("plan"), "What it changes"));
+}
+
 function overviewTab(m) {
   return [
+    jobPanel(m),
     el("div", { class: "panel stats" },
       el("div", {}, el("small", {}, "Version"), el("strong", {}, m.version)),
       el("div", {}, el("small", {}, "Status"), el("strong", {}, cap(m.status))),
@@ -413,7 +495,7 @@ function planTab(m) {
   const box = el("div", { class: "panel" }, el("p", { class: "note" }, "Working out the plan…"));
   call("preview_install_plan", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) })
     .then((p) => {
-      box.replaceChildren(
+      box.replaceChildren(...[
         el("h3", {}, "What installing would do"),
         el("p", { class: "note" }, "A dry run: nothing has been changed."),
         el("h3", { style: { marginTop: "16px" } }, "Folders"),
@@ -422,7 +504,8 @@ function planTab(m) {
         el("ul", { class: "plan-list" }, p.filesToWrite.map((f) =>
           el("li", {}, el("span", { class: "mono" }, f.path), el("small", {}, f.purpose)))),
         p.backupRequired && el("p", {}, "An existing copy is backed up first, so you can roll back."),
-        p.warnings.length > 0 && el("ul", { class: "warn-list" }, p.warnings.map((w) => el("li", {}, icon("alert"), el("span", {}, w)))));
+        p.warnings.length > 0 && el("ul", { class: "warn-list" }, p.warnings.map((w) => el("li", {}, icon("alert"), el("span", {}, w)))),
+      ].filter(Boolean));
     })
     .catch((e) => box.replaceChildren(el("p", { class: "bad" }, errorText(e))));
   return [box];
@@ -440,12 +523,19 @@ function sidecarTab(m) {
 }
 
 function libraryPage() {
-  return [
-    el("h1", { class: "page-title" }, "Library"),
-    el("p", { class: "page-sub" }, "Add-ons installed with RUA."),
-    emptyState("library", "Nothing installed yet", "Installing comes in a later version: for now RUA previews what an install would do.",
-      el("button", { class: "btn primary", type: "button", on: { click: () => go({ page: "catalog" }) } }, "Browse the catalog")),
-  ];
+  const head = [el("h1", { class: "page-title" }, "Library"), el("p", { class: "page-sub" }, "Add-ons installed with RUA.")];
+  if (state.installed.size === 0) {
+    return [...head, emptyState("library", "Nothing installed yet",
+      state.retrobatOk ? "Install an add-on from the catalog and it shows up here." : "Connect your RetroBat in Settings first.",
+      el("button", { class: "btn primary", type: "button", on: { click: () => go({ page: "catalog" }) } }, "Browse the catalog"))];
+  }
+  return [...head, el("div", { class: "lib-list" }, [...state.installed.values()].map((a) =>
+    el("button", { class: "panel lib-item", type: "button", on: { click: () => go({ page: "addon", id: a.manifest.id, tab: "overview" }) } },
+      el("div", {},
+        el("strong", {}, a.manifest.name),
+        el("small", { class: "note" }, `${a.manifest.retrobat.systemId} system · installed ${new Date(a.installedAt * 1000).toLocaleString()}`)),
+      el("dl", { class: "facts" }, a.emulators.map((e) =>
+        el("div", {}, el("dt", {}, e.id), el("dd", {}, e.version)))))))];
 }
 
 function updatesPage() {
@@ -463,6 +553,7 @@ function settingsPage() {
     state.retrobatRoot = input.value.trim();
     localStorage.setItem("rua.retrobatRoot", state.retrobatRoot);
     await checkRetroBat();
+    await loadInstalled();
     note.className = state.retrobatOk ? "note" : "bad";
     note.style.margin = "10px 0 0";
     note.textContent = !state.retrobatRoot ? "Cleared."
@@ -568,5 +659,6 @@ document.addEventListener("keydown", (e) => {
     }
   } catch { /* older core: keep the saved folder */ }
   await checkRetroBat();
+  await loadInstalled();
   render();
 })();
