@@ -452,7 +452,7 @@ function settingsPage() {
 
   return [
     el("h1", { class: "page-title" }, "Settings"),
-    el("p", { class: "page-sub" }, "Where RetroBat lives, and how RUA looks."),
+    el("p", { class: "page-sub" }, "Where RetroBat lives."),
     el("div", { class: "panel", style: { maxWidth: "720px" } },
       el("div", { class: "field" },
         el("label", {}, "RetroBat folder"),
@@ -461,10 +461,6 @@ function settingsPage() {
           el("button", { class: "btn", type: "button", on: { click: browse } }, icon("folder"), "Browse…"),
           el("button", { class: "btn primary", type: "button", on: { click: save } }, "Check"))),
       note),
-    el("div", { class: "panel", style: { maxWidth: "720px" } },
-      el("h3", {}, "Big Picture Mode"),
-      el("p", { class: "note" }, "Bigger text and posters for a TV. Press F11 or use the button in the sidebar."),
-      el("button", { class: "btn", type: "button", on: { click: toggleBigPicture } }, icon("tv"), "Toggle Big Picture")),
   ];
 }
 
