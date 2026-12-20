@@ -560,3 +560,17 @@ label.check input { margin-top: 3px; accent-color: #e05a4f; }
 .app-update .btn { padding: 7px 12px; font-size: 13px; }
 .app-update small { color: var(--dim); }
 .app-update .bad { color: #ff9b8f; }
+
+/* keys and firmware */
+.note.bad { color: #f08a7a; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--text); }
+.bios-list { list-style: none; padding: 0; margin: 4px 0 14px; }
+.bios-list li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.bios-list li:first-child { border-top: 0; }
+.bios-list svg { width: 16px; height: 16px; flex: none; }
+.bios-list code { flex: 1; word-break: break-all; }
+.bios-list span { color: var(--muted); }
+.bios-list .found svg { color: #6fd39a; }
+.bios-list .missing svg, .bios-list .missing span { color: #f08a7a; }
+.bios-list .optional svg { color: var(--muted); }

@@ -94,3 +94,20 @@ pub fn check_preflight(
 pub fn installed_addons(retrobat_root: String) -> crate::install::InstalledState {
     crate::install::read_installed(&RetroBatPaths::new(retrobat_root))
 }
+
+/// Whether the add-on's keys and firmware are in RetroBat's bios folder, and
+/// how many still need copying into its emulators.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn bios_status(retrobat_root: String, manifest_json: String) -> Result<crate::bios::BiosStatus, String> {
+    let manifest = validate_manifest_json(manifest_json)?;
+    Ok(crate::bios::status(&RetroBatPaths::new(retrobat_root), &manifest))
+}
+
+/// Opens one of the add-on's bios folders in Explorer, making it first.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn open_bios_folder(retrobat_root: String, manifest_json: String, folder: String) -> Result<(), String> {
+    let manifest = validate_manifest_json(manifest_json)?;
+    let dir = crate::bios::folder_to_open(&RetroBatPaths::new(retrobat_root), &manifest, &folder)?;
+    std::process::Command::new("explorer.exe").arg(&dir).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}

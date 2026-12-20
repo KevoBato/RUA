@@ -215,6 +215,15 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
 /// has none of the files, so an emulator keeps what it has until the player
 /// puts theirs in RetroBat's bios folder. Returns how many files it changed.
 pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
+    sync_inner(copy, true)
+}
+
+/// How many files [`sync_bios`] would change, without changing anything.
+pub fn bios_pending(copy: &BiosCopy) -> std::io::Result<usize> {
+    sync_inner(copy, false)
+}
+
+fn sync_inner(copy: &BiosCopy, apply: bool) -> std::io::Result<usize> {
     let Ok(entries) = fs::read_dir(&copy.from) else {
         return Ok(0);
     };
@@ -229,16 +238,19 @@ pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
     if sources.is_empty() {
         return Ok(0);
     }
-    fs::create_dir_all(&copy.to)?;
+    if apply {
+        fs::create_dir_all(&copy.to)?;
+    }
     let mut changed = 0;
 
     let rule = &copy.rule;
-    if rule.mirror {
+    if rule.mirror && copy.to.is_dir() {
         for entry in fs::read_dir(&copy.to)?.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             if rule.matches(&name) && !sources.iter().any(|(s, ..)| rule.dest_name(s).eq_ignore_ascii_case(&name)) {
                 let path = entry.path();
-                if entry.file_type()?.is_dir() {
+                if !apply {
+                } else if entry.file_type()?.is_dir() {
                     fs::remove_dir_all(&path)?;
                 } else {
                     fs::remove_file(&path)?;
@@ -254,7 +266,7 @@ pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
             Some("nca-folder") => (copy.to.join(rule.dest_name(name)), "00".to_string()),
             _ => (copy.to.clone(), name.clone()),
         };
-        if dest_dir != copy.to {
+        if dest_dir != copy.to && apply {
             if fs::metadata(&dest_dir).is_ok_and(|m| m.is_file()) {
                 fs::remove_file(&dest_dir)?;
             }
@@ -269,7 +281,9 @@ pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
                     _ => false,
                 }
         });
-        if !up_to_date {
+        if !up_to_date && !apply {
+            changed += 1;
+        } else if !up_to_date {
             if fs::metadata(&dest).is_ok_and(|d| d.is_dir()) {
                 fs::remove_dir_all(&dest)?;
             }
@@ -405,7 +419,10 @@ mod tests {
         fs::create_dir_all(&keys.from).unwrap();
         fs::write(keys.from.join("prod.keys"), "a = 1").unwrap();
         fs::write(keys.from.join("readme.txt"), "not a key").unwrap();
+        assert_eq!(bios_pending(&keys).unwrap(), 1);
+        assert!(!keys.to.exists(), "checking changes nothing");
         assert_eq!(sync_bios(&keys).unwrap(), 1);
+        assert_eq!(bios_pending(&keys).unwrap(), 0);
         assert_eq!(fs::read_to_string(keys.to.join("prod.keys")).unwrap(), "a = 1");
         assert!(!keys.to.join("readme.txt").exists());
         assert_eq!(sync_bios(&keys).unwrap(), 0, "already there");
@@ -448,6 +465,8 @@ mod tests {
         fs::create_dir_all(&fw.from).unwrap();
         fs::write(fw.from.join("aa11.nca"), "a").unwrap();
         fs::write(fw.from.join("bb22.cnmt.nca"), "meta").unwrap();
+        assert_eq!(bios_pending(&fw).unwrap(), 3);
+        assert!(fw.to.join("old.nca").exists() && !fw.to.join("aa11.nca").exists(), "checking changes nothing");
         assert_eq!(sync_bios(&fw).unwrap(), 3, "old one out, two in");
         assert_eq!(fs::read_to_string(fw.to.join("aa11.nca").join("00")).unwrap(), "a");
         assert_eq!(fs::read_to_string(fw.to.join("bb22.nca").join("00")).unwrap(), "meta");

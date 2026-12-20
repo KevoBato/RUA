@@ -220,6 +220,12 @@ RetroBat\bios\switch2\prod.keys          (and title.keys)    Switch 2: Eglantine
 RetroBat\bios\switch2\firmware\*.nca
 ```
 
+The add-on page shows what's there: each file as found, missing (prod.keys and
+the firmware are needed: the manifest's `biosHints`) or optional (title.keys),
+with a button that opens each bios folder. It looks again when RUA gets the
+focus back, so a player can drop the files in Explorer and switch back. For
+Switch it also says when the emulators don't have the newest files yet.
+
 Switch: RetroBat starts Eden and Ryujinx, not RUA, so RUA copies the files in
 when it installs them, and again when the player presses **Copy keys and
 firmware** on the add-on page. Eden gets them in `emulators\eden\user\keys` and

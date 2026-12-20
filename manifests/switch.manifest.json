@@ -21,7 +21,6 @@
     "requiresBios": true,
     "biosHints": [
       "bios/switch/prod.keys",
-      "bios/switch/title.keys",
       "bios/switch/firmware/"
     ],
     "emulators": [

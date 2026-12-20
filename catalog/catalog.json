@@ -13,7 +13,6 @@
       "retrobat": {
         "biosHints": [
           "bios/switch/prod.keys",
-          "bios/switch/title.keys",
           "bios/switch/firmware/"
         ],
         "builtinSystem": true,
@@ -231,5 +230,5 @@
     }
   ],
   "schema": 1,
-  "sequence": 1
+  "sequence": 2
 }

@@ -1,4 +1,5 @@
 
+pub mod bios;
 pub mod catalog;
 pub mod commands;
 pub mod generator;
@@ -160,6 +161,8 @@ pub fn run() {
             commands::running_status,
             commands::refresh_emulation_station,
             commands::app_version,
+            commands::bios_status,
+            commands::open_bios_folder,
             load_catalog,
             check_app_update,
             apply_app_update,

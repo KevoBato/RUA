@@ -26,6 +26,9 @@ const ICONS = {
   windows: '<path d="M3 5.5 10.5 4.5v7H3zM12 4.3 21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z"/>',
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
   box: '<path d="m21 8-9-5-9 5 9 5z"/><path d="M3 8v8l9 5 9-5V8"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  cross: '<path d="M7 7l10 10M17 7 7 17"/>',
+  dot: '<circle cx="12" cy="12" r="3"/>',
   folder: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
 };
 
@@ -194,7 +197,7 @@ async function startUninstall(m, deleteData) {
   render();
 }
 
-async function syncBios(m, button) {
+async function syncBios(m, button, refresh) {
   button.disabled = true;
   try {
     const n = await call("sync_bios_files", { retrobatRoot: state.retrobatRoot, addonId: m.id });
@@ -202,7 +205,7 @@ async function syncBios(m, button) {
   } catch (e) {
     button.textContent = errorText(e);
   }
-  setTimeout(() => render(), 2500);
+  setTimeout(() => (refresh ? refresh() : render()), 2000);
 }
 
 // ---- installing ----
@@ -615,6 +618,13 @@ function overviewTab(m) {
 
 // Where the player puts keys, firmware and such: each bios folder an
 // emulator takes files from, with the files it takes.
+// Bios panels on screen, checked again when RUA gets the focus back (after
+// the player has put files in the folder in Explorer)
+const biosRefreshers = new Set();
+window.addEventListener("focus", () => {
+  for (const refresh of [...biosRefreshers]) refresh();
+});
+
 function biosPanel(m) {
   const folders = new Map();
   for (const e of m.retrobat.emulators) {
@@ -628,15 +638,81 @@ function biosPanel(m) {
   const names = m.retrobat.emulators.map((e) => e.name);
   const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
   const installed = state.retrobatOk && state.installed.has(m.id);
-  return el("div", { class: "panel" },
-    el("h3", {}, "Keys and firmware"),
-    el("p", {}, builtin(m)
-      ? `Put your own files in RetroBat's bios folder. RUA copies them into ${who} when it installs them; after you add or change them, copy them again here.`
-      : `Put your own files in RetroBat's bios folder. RUA gives them to ${who} before every game, so they live in one place.`),
-    el("dl", { class: "facts" }, [...folders].map(([dir, files]) =>
-      el("div", {}, el("dt", {}, dir.replaceAll("/", "\\")), el("dd", {}, [...files].join(", "))))),
-    installed && el("button", { class: "btn", type: "button", on: { click: (ev) => syncBios(m, ev.currentTarget) } },
-      icon("download"), "Copy keys and firmware"));
+  const intro = el("p", {}, builtin(m)
+    ? `Put your own files in RetroBat's bios folder. RUA copies them into ${who} when it installs them; after you add or change them, copy them again here.`
+    : `Put your own files in RetroBat's bios folder. RUA gives them to ${who} before every game, so they live in one place.`);
+  if (!state.retrobatOk) {
+    return el("div", { class: "panel" }, el("h3", {}, "Keys and firmware"), intro,
+      el("dl", { class: "facts" }, [...folders].map(([dir, files]) =>
+        el("div", {}, el("dt", {}, dir.replaceAll("/", "\\")), el("dd", {}, [...files].join(", "))))));
+  }
+
+  const body = el("div", {}, el("p", { class: "note" }, "Looking in the bios folder…"));
+  const panel = el("div", { class: "panel" }, el("h3", {}, "Keys and firmware"), intro, body);
+  const args = { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) };
+  let busy = false;
+  const refresh = async () => {
+    if (!panel.isConnected && panel.dataset.shown) {
+      biosRefreshers.delete(refresh);
+      return;
+    }
+    if (busy) return;
+    busy = true;
+    try {
+      const s = await call("bios_status", args);
+      panel.dataset.shown = "1";
+      body.replaceChildren(...biosStatusView(m, s, installed, args, refresh));
+    } catch (e) {
+      body.replaceChildren(el("p", { class: "note bad" }, errorText(e)));
+    } finally {
+      busy = false;
+    }
+  };
+  biosRefreshers.add(refresh);
+  refresh();
+  return panel;
+}
+
+// "prod.keys", or the folder for a pattern: "firmware"
+function biosItemName(i) {
+  const parts = i.label.split("\\");
+  return parts.at(-1).includes("*") ? parts.at(-2) : parts.at(-1);
+}
+
+function biosStatusView(m, s, installed, args, refresh) {
+  const missing = s.items.filter((i) => i.required && !i.found);
+  const summary = s.ready
+    ? el("p", { class: "note good" }, installed && s.pending === 0
+      ? "Everything needed is there, and the emulators have it."
+      : "Everything needed is there.")
+    : el("p", { class: "note bad" }, `Missing: ${missing.map(biosItemName).join(" and ")}. Games won't start without ${missing.length > 1 ? "them" : "it"}.`);
+  const list = el("ul", { class: "bios-list" }, s.items.map((i) => {
+    const state_ = i.found ? "found" : i.required ? "missing" : "optional";
+    const what = i.found
+      ? (i.label.includes("*") ? `${i.count} file${i.count === 1 ? "" : "s"}` : "Found")
+      : i.required ? "Missing" : "Optional, not there";
+    return el("li", { class: state_ },
+      icon(i.found ? "check" : i.required ? "cross" : "dot"),
+      el("code", {}, i.label),
+      el("span", {}, what));
+  }));
+  // Switch 2's emulators get the files before every game, so only RetroBat's
+  // own systems can be behind
+  const pending = installed && builtin(m) && s.pending > 0 && el("p", { class: "note" },
+    "The emulators don't have your newest files yet: copy them.");
+  const buttons = el("div", { class: "row" },
+    s.folders.map((f) => el("button", { class: "btn", type: "button", on: { click: async (ev) => {
+      try {
+        await call("open_bios_folder", { ...args, folder: f });
+      } catch (e) {
+        ev.currentTarget.textContent = errorText(e);
+      }
+    } } }, icon("folder"), `Open ${f.replaceAll("/", "\\")}`)),
+    installed && el("button", { class: `btn${builtin(m) && s.pending > 0 ? " primary" : ""}`, type: "button",
+      on: { click: (ev) => syncBios(m, ev.currentTarget, refresh) } },
+      icon("download"), "Copy keys and firmware"),
+    el("button", { class: "btn ghost", type: "button", on: { click: () => refresh() } }, "Check again"));
+  return [summary, list, pending, buttons].filter(Boolean);
 }
 
 function sourceText(src) {
