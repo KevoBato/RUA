@@ -1,18 +1,21 @@
 <div align="center">
 
-<img src="ui/logo.png" alt="RUA logo" width="128" height="128">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/rua-logo-tile.png">
+  <img src="assets/rua-logo.png" alt="RUA logo: a bat flying out of a shopping bag" width="200" height="200">
+</picture>
 
 # RetroBat Unofficial Add-ons
 
-**The emulators RetroBat doesn't ship, installed the way RetroBat expects.**
+**The Bats Out Of The Bag!**
 
-[![Latest release](https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&label=latest&color=ff8a2b)](https://github.com/KevoBato/RUA/releases)
-[![Downloads](https://img.shields.io/github/downloads/KevoBato/RUA/total?color=ff8a2b)](https://github.com/KevoBato/RUA/releases)
+[![Latest release](https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&label=latest&color=ff5402)](https://github.com/KevoBato/RUA/releases)
+[![Downloads](https://img.shields.io/github/downloads/KevoBato/RUA/total?color=ff5402)](https://github.com/KevoBato/RUA/releases)
 ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-2a1200)
 ![RetroBat 8.x](https://img.shields.io/badge/RetroBat-8.x-2a1200)
 ![Built with Tauri and Rust](https://img.shields.io/badge/built%20with-Tauri%20%2B%20Rust-2a1200)
 
-<a href="https://github.com/KevoBato/RUA/releases"><img src="https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&style=for-the-badge&logo=windows&logoColor=white&label=Download%20RUA&color=ff8a2b" alt="Download RUA" height="48"></a>
+<a href="https://github.com/KevoBato/RUA/releases"><img src="https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&style=for-the-badge&logo=windows&logoColor=white&label=Download%20RUA&color=ff5402" alt="Download RUA" height="48"></a>
 
 <sub>Opens the newest release: grab <code>RUA-portable-&lt;version&gt;.zip</code> and unzip it into your RetroBat folder.<br>
 Portable, nothing to install, and from 0.1.2 on RUA updates itself.</sub>
