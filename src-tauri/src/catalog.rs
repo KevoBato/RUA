@@ -14,6 +14,11 @@ use serde::{Deserialize, Serialize};
 use crate::manifest::AddonManifest;
 use crate::retrobat::RetroBatPaths;
 
+/// The newest catalog format this RUA reads. 2 added the "emulators"
+/// category: RUA 0.1.2 and older only read 1, so they keep the catalog they
+/// have instead of dropping add-ons they can't read.
+pub const SCHEMA: u32 = 2;
+
 pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/KevoBato/RUA/main/catalog/catalog.json";
 
 const BUILT_IN: &str = include_str!("../../catalog/catalog.json");
@@ -60,7 +65,7 @@ pub fn built_in() -> Catalog {
 pub fn verified(json: &[u8], signature_hex: &str) -> Result<Catalog, String> {
     crate::trust::verify(json, signature_hex).map_err(|e| e.to_string())?;
     let catalog: Catalog = serde_json::from_slice(json).map_err(|e| format!("can't read it: {e}"))?;
-    if catalog.schema != 1 {
+    if !(1..=SCHEMA).contains(&catalog.schema) {
         return Err(format!("it's a newer kind of catalog (schema {}): update RUA", catalog.schema));
     }
     Ok(catalog)

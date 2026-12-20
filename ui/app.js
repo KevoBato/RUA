@@ -64,7 +64,7 @@ async function call(cmd, args) {
 
 const errorText = (e) => (typeof e === "string" ? e : e?.message || String(e));
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
-const CATEGORY = { games: "Games", utilities: "Utilities", developer: "Developer" };
+const CATEGORY = { emulators: "Emulators", games: "Games", utilities: "Utilities", developer: "Developer" };
 
 // ---------------------------------------------------------------- state
 
@@ -479,7 +479,7 @@ function catalogPage() {
     el("label", { class: "search" }, icon("search"), search),
     el("div", { class: "filters" },
       el("span", { class: "label" }, "SHOW"),
-      seg([["all", "All"], ["games", "Games"], ["utilities", "Utilities"], ["developer", "Developer"]],
+      seg([["all", "All"], ["emulators", "Emulators"], ["games", "Games"], ["utilities", "Utilities"], ["developer", "Developer"]],
         () => c.category, (v) => (c.category = v)),
       seg([["az", "A to Z"], ["status", "Most stable"]], () => c.sort, (v) => (c.sort = v)),
       el("span", { class: "label" }, "ONLY"),

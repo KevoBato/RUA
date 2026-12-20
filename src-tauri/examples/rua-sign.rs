@@ -78,7 +78,7 @@ fn main() {
             let out = repo().join("catalog").join("catalog.json");
             let previous = fs::read_to_string(&out).ok()
                 .and_then(|s| serde_json::from_str::<Catalog>(&s).ok()).map(|c| c.sequence).unwrap_or(0);
-            let catalog = serde_json::json!({ "schema": 1, "sequence": previous + 1, "manifests": manifests });
+            let catalog = serde_json::json!({ "schema": rua_core::catalog::SCHEMA, "sequence": previous + 1, "manifests": manifests });
             fs::create_dir_all(out.parent().unwrap()).unwrap();
             fs::write(&out, serde_json::to_string_pretty(&catalog).unwrap() + "\n").unwrap();
             println!("catalog {} with {} add-ons", previous + 1, files.len());

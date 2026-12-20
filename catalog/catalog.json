@@ -1,7 +1,7 @@
 {
   "manifests": [
     {
-      "category": "games",
+      "category": "emulators",
       "description": "Gets the Switch emulators for RetroBat's own Switch system. RetroBat already has the system and runs the emulators, but doesn't ship them: RUA downloads Eden and Ryujinx from their official sites and puts them where RetroBat looks for them, keeping RetroBat's settings and your saves. Put your keys and firmware in RetroBat's bios folder and RUA gives them to both emulators.",
       "id": "switch",
       "name": "Switch",
@@ -107,7 +107,7 @@
       },
       "schemaVersion": "1.0",
       "status": "beta",
-      "subcategory": "emulator",
+      "subcategory": "nintendo",
       "version": "0.1.0",
       "warnings": [
         "Bring your own legally dumped keys, firmware and games. Put prod.keys and title.keys in RetroBat\\bios\\switch and the firmware's .nca files in RetroBat\\bios\\switch\\firmware. RUA copies them into Eden and Ryujinx when it installs them, and again with Copy keys and firmware after you change them.",
@@ -115,7 +115,7 @@
       ]
     },
     {
-      "category": "games",
+      "category": "emulators",
       "description": "Switch 2 emulation for RetroBat, set up as its own system with its own ROM folder. Comes with two emulators, Eglantine and Lichii: Eglantine runs games unless you pick Lichii in EmulationStation, for the whole system or one game. Each runs portable, keeping its saves, settings and keys in its own user folder inside RetroBat.",
       "id": "switch2",
       "name": "Switch 2",
@@ -221,7 +221,7 @@
       },
       "schemaVersion": "1.0",
       "status": "experimental",
-      "subcategory": "emulator",
+      "subcategory": "nintendo",
       "version": "0.1.0-nightly",
       "warnings": [
         "Experimental emulation: expect crashes, shader compilation stutter, and incomplete compatibility.",
@@ -229,6 +229,6 @@
       ]
     }
   ],
-  "schema": 1,
-  "sequence": 2
+  "schema": 2,
+  "sequence": 3
 }
