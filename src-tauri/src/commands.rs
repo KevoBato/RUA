@@ -1,0 +1,50 @@
+use crate::generator::{generate_addon_install_plan, generate_sidecar_systems_cfg, InstallPlan};
+use crate::manifest::AddonManifest;
+use crate::retrobat::RetroBatPaths;
+use crate::verifier::{check_requirements, PreflightReport};
+
+/// Validates a manifest JSON string against schema v1.0 rules.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn validate_manifest_json(json: String) -> Result<AddonManifest, String> {
+    let manifest: AddonManifest =
+        serde_json::from_str(&json).map_err(|e| format!("invalid JSON: {e}"))?;
+    manifest.validate().map_err(|e| e.to_string())?;
+    Ok(manifest)
+}
+
+/// Checks whether the supplied path looks like a valid RetroBat 8.x installation.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn detect_retrobat_install(path: String) -> bool {
+    let p = std::path::Path::new(&path);
+    RetroBatPaths::is_valid_install(p)
+}
+
+/// Generates a preview of `es_systems_rua.cfg` from a JSON array of manifests.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn preview_sidecar_cfg(manifests_json: String) -> Result<String, String> {
+    let manifests: Vec<AddonManifest> =
+        serde_json::from_str(&manifests_json).map_err(|e| format!("invalid manifests JSON: {e}"))?;
+    generate_sidecar_systems_cfg(&manifests).map_err(|e| e.to_string())
+}
+
+/// Returns an auditable install plan without modifying the filesystem.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn preview_install_plan(
+    retrobat_root: String,
+    manifest_json: String,
+) -> Result<InstallPlan, String> {
+    let manifest = validate_manifest_json(manifest_json)?;
+    let paths = RetroBatPaths::new(retrobat_root);
+    generate_addon_install_plan(&paths, &manifest).map_err(|e| e.to_string())
+}
+
+/// Evaluates hardware pre-flight requirements (RAM / VRAM) for a manifest.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn check_preflight(
+    manifest_json: String,
+    ram_gb: u32,
+    vram_gb: u32,
+) -> Result<PreflightReport, String> {
+    let manifest = validate_manifest_json(manifest_json)?;
+    Ok(check_requirements(manifest.requirements.as_ref(), ram_gb, vram_gb))
+}

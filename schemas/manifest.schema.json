@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rua.local/schemas/manifest.schema.json",
+  "title": "RetroBat Unofficial Add-ons (RUA) Manifest",
+  "description": "Schema v1.0 for RUA add-on definitions with SHA-256 verification and update-safe RetroBat 8.x integration.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "category",
+    "subcategory",
+    "version",
+    "status",
+    "source",
+    "retrobat"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "Unique lowercase kebab-case add-on identifier."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "games",
+        "utilities",
+        "developer"
+      ]
+    },
+    "subcategory": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "stable",
+        "beta",
+        "experimental",
+        "deprecated"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "url",
+        "sha256"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "direct-release",
+            "github-release",
+            "local-archive"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "64-character hex SHA-256 digest of the downloaded archive."
+        }
+      }
+    },
+    "retrobat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "systemId",
+        "emulatorDir",
+        "executable",
+        "romExtensions",
+        "requiresBios"
+      ],
+      "properties": {
+        "systemId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "emulatorDir": {
+          "type": "string",
+          "pattern": "^emulators/[a-zA-Z0-9._/-]+$"
+        },
+        "executable": {
+          "type": "string",
+          "minLength": 1
+        },
+        "romExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-zA-Z0-9]+$"
+          },
+          "uniqueItems": true
+        },
+        "requiresBios": {
+          "type": "boolean"
+        },
+        "biosHints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "savesDir": {
+          "type": "string"
+        }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "os": {
+          "type": "string",
+          "enum": [
+            "windows-x64"
+          ]
+        },
+        "minRamGb": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minVramGb": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
