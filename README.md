@@ -12,7 +12,7 @@ app around it is not wired up yet.
 | `schemas/manifest.schema.json` | JSON Schema (draft 2020-12) for add-on manifests, `schemaVersion: "1.0"` |
 | `manifests/` | Add-on manifests (`switch2-eglantine.manifest.json` is a sample with a placeholder URL and checksum) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
-| `ui/` | Starter desktop / Big Picture UI shell (`index.html`, `style.css`, `app.js`) |
+| `ui/` | Desktop UI (`index.html`, `style.css`, `app.js`) |
 
 ### Core modules (`src-tauri/src`)
 

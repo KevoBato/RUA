@@ -15,7 +15,6 @@ const ICONS = {
   library: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   download: '<path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 19h16"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-  tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
   plan: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
   code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
@@ -499,17 +498,11 @@ function render() {
   mainEl.replaceChildren(...page().flat(Infinity).filter(Boolean));
 }
 
-function toggleBigPicture() {
-  document.body.classList.toggle("big");
-}
-
 // Sidebar footer buttons get their icons once
 for (const b of document.querySelectorAll("[data-icon]")) b.prepend(icon(b.dataset.icon));
-document.getElementById("big-picture").addEventListener("click", toggleBigPicture);
 document.getElementById("settings-link").addEventListener("click", () => { state.history = []; go({ page: "settings" }, { remember: false }); });
 document.getElementById("retrobat-chip").addEventListener("click", () => { state.history = []; go({ page: "settings" }, { remember: false }); });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "F11") { e.preventDefault(); toggleBigPicture(); }
   if (e.key === "Escape" && state.route.page === "addon") back();
 });
 
