@@ -162,16 +162,20 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
             .flat_map(|d| entry.data_subdirs.iter().map(move |s| format!("{}/{d}/{s}", entry.emulator_dir)))
             .map(|p| paths.rel(&p))
             .collect(),
-        bios: entry
-            .bios_files
-            .iter()
-            .map(|b| BiosCopy {
-                from: paths.rel(&b.from),
-                to: paths.rel(&format!("{}/{}", entry.emulator_dir, b.to)),
-                rule: b.clone(),
-            })
-            .collect(),
+        bios: bios_copies(paths, &entry.emulator_dir, &entry.bios_files),
     })
+}
+
+/// The rules of an emulator in `emulator_dir`, with their folders resolved.
+pub fn bios_copies(paths: &RetroBatPaths, emulator_dir: &str, rules: &[BiosFiles]) -> Vec<BiosCopy> {
+    rules
+        .iter()
+        .map(|b| BiosCopy {
+            from: paths.rel(&b.from),
+            to: if b.to_root { paths.rel(&b.to) } else { paths.rel(&format!("{emulator_dir}/{}", b.to)) },
+            rule: b.clone(),
+        })
+        .collect()
 }
 
 /// Starts the launch and waits for the emulator to close. Returns its exit code.
@@ -228,10 +232,11 @@ pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
     fs::create_dir_all(&copy.to)?;
     let mut changed = 0;
 
-    if copy.rule.mirror {
+    let rule = &copy.rule;
+    if rule.mirror {
         for entry in fs::read_dir(&copy.to)?.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if copy.rule.matches(&name) && !sources.iter().any(|(s, ..)| s.eq_ignore_ascii_case(&name)) {
+            if rule.matches(&name) && !sources.iter().any(|(s, ..)| rule.dest_name(s).eq_ignore_ascii_case(&name)) {
                 let path = entry.path();
                 if entry.file_type()?.is_dir() {
                     fs::remove_dir_all(&path)?;
@@ -244,7 +249,18 @@ pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
     }
 
     for (name, src, meta) in &sources {
-        let dest = copy.to.join(name);
+        // nca-folder: the file goes in as `<id>.nca\00`
+        let (dest_dir, dest_file) = match rule.layout.as_deref() {
+            Some("nca-folder") => (copy.to.join(rule.dest_name(name)), "00".to_string()),
+            _ => (copy.to.clone(), name.clone()),
+        };
+        if dest_dir != copy.to {
+            if fs::metadata(&dest_dir).is_ok_and(|m| m.is_file()) {
+                fs::remove_file(&dest_dir)?;
+            }
+            fs::create_dir_all(&dest_dir)?;
+        }
+        let dest = dest_dir.join(&dest_file);
         let up_to_date = fs::metadata(&dest).is_ok_and(|d| {
             d.is_file()
                 && d.len() == meta.len()
@@ -257,7 +273,7 @@ pub fn sync_bios(copy: &BiosCopy) -> std::io::Result<usize> {
             if fs::metadata(&dest).is_ok_and(|d| d.is_dir()) {
                 fs::remove_dir_all(&dest)?;
             }
-            let tmp = copy.to.join(format!("{name}.rua-tmp"));
+            let tmp = dest_dir.join(format!("{dest_file}.rua-tmp"));
             fs::copy(src, &tmp)?;
             fs::rename(&tmp, &dest)?;
             changed += 1;
@@ -374,6 +390,8 @@ mod tests {
                 files: files.iter().map(|f| f.to_string()).collect(),
                 to: "unused".into(),
                 mirror,
+                to_root: false,
+                layout: None,
             },
         }
     }
@@ -417,6 +435,24 @@ mod tests {
         have.sort();
         assert_eq!(have, ["keep.txt", "new1.nca", "new2.nca"]);
         assert_eq!(sync_bios(&fw).unwrap(), 0);
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn lays_firmware_out_the_ryujinx_way() {
+        let paths = fake_retrobat("ryufw", TABLE);
+        let mut fw = copy_rule(&paths, "bios/switch/firmware", &["*.nca"], "saves/switch/ryujinx/portable/bis/system/Contents/registered", true);
+        fw.rule.layout = Some("nca-folder".into());
+        fs::create_dir_all(fw.to.join("old.nca")).unwrap();
+        fs::write(fw.to.join("old.nca").join("00"), "old").unwrap();
+        fs::create_dir_all(&fw.from).unwrap();
+        fs::write(fw.from.join("aa11.nca"), "a").unwrap();
+        fs::write(fw.from.join("bb22.cnmt.nca"), "meta").unwrap();
+        assert_eq!(sync_bios(&fw).unwrap(), 3, "old one out, two in");
+        assert_eq!(fs::read_to_string(fw.to.join("aa11.nca").join("00")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(fw.to.join("bb22.nca").join("00")).unwrap(), "meta");
+        assert!(!fw.to.join("old.nca").exists());
+        assert_eq!(sync_bios(&fw).unwrap(), 0, "up to date");
         fs::remove_dir_all(&paths.root).ok();
     }
 

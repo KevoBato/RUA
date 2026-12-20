@@ -13,6 +13,7 @@ const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   library: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   download: '<path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 19h16"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
@@ -73,9 +74,58 @@ const state = {
   catalog: { query: "", category: "all", sort: "az", hideExperimental: false, noBios: false },
   // id -> what RUA installed (user\rua\installed.json)
   installed: new Map(),
-  // The install running now: { id, name, step, bytes, error, done }
+  // The install running now: { id, name, kind, step, bytes, error, done }
   job: null,
+  // id -> update check: "checking", or { updateAvailable, emulators: [{ id, installed, latest, error }] }
+  updates: new Map(),
+  // The add-on whose Uninstall is being confirmed
+  confirmUninstall: null,
 };
+
+const builtin = (m) => !!m.retrobat.builtinSystem;
+
+async function checkUpdates(m, { force = false } = {}) {
+  if (!state.retrobatOk || !state.installed.has(m.id)) return;
+  if (!force && state.updates.has(m.id)) return;
+  state.updates.set(m.id, "checking");
+  try {
+    state.updates.set(m.id, await call("check_updates", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) }));
+  } catch (e) {
+    state.updates.set(m.id, { updateAvailable: false, emulators: [], error: errorText(e) });
+  }
+  render();
+}
+
+async function startUninstall(m, deleteData) {
+  if (state.job && !state.job.done) return;
+  state.confirmUninstall = null;
+  state.job = { id: m.id, name: m.name, kind: "uninstall", step: `Removing ${m.name}…`, bytes: null, error: null, done: false };
+  render();
+  try {
+    await call("uninstall_addon", { retrobatRoot: state.retrobatRoot, addonId: m.id, deleteData });
+    state.job.done = true;
+    state.job.step = builtin(m)
+      ? `${m.name} is uninstalled. RetroBat's ${m.retrobat.systemId} system is still there, without these emulators.`
+      : `${m.name} is uninstalled. Restart RetroBat and the ${m.retrobat.systemId} system is gone; your games in roms\\${m.retrobat.systemId} are still there.`;
+  } catch (e) {
+    state.job.done = true;
+    state.job.error = errorText(e);
+  }
+  state.updates.delete(m.id);
+  await loadInstalled();
+  render();
+}
+
+async function syncBios(m, button) {
+  button.disabled = true;
+  try {
+    const n = await call("sync_bios_files", { retrobatRoot: state.retrobatRoot, addonId: m.id });
+    button.textContent = n ? `Copied ${n} file${n === 1 ? "" : "s"}` : "Already up to date";
+  } catch (e) {
+    button.textContent = errorText(e);
+  }
+  setTimeout(() => render(), 2500);
+}
 
 // ---- installing ----
 
@@ -101,18 +151,23 @@ window.__TAURI__?.event?.listen("rua-install", ({ payload: p }) => {
 
 async function startInstall(m) {
   if (state.job && !state.job.done) return;
-  state.job = { id: m.id, name: m.name, step: "Starting…", bytes: null, error: null, done: false };
+  state.confirmUninstall = null;
+  state.job = { id: m.id, name: m.name, kind: "install", step: "Starting…", bytes: null, error: null, done: false };
   render();
   try {
     await call("install_addon", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) });
     state.job.done = true;
-    state.job.step = `${m.name} is installed. Restart RetroBat to see the ${m.retrobat.systemId} system.`;
+    state.job.step = builtin(m)
+      ? `${m.name} is installed. RetroBat's ${m.retrobat.systemId} system can run games with ${m.retrobat.emulators.map((e) => e.name).join(" and ")} now.`
+      : `${m.name} is installed. Restart RetroBat to see the ${m.retrobat.systemId} system.`;
   } catch (e) {
     state.job.done = true;
     state.job.error = errorText(e);
   }
+  state.updates.delete(m.id);
   await loadInstalled();
   render();
+  checkUpdates(m);
 }
 
 const mb = (n) => `${(n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0)} MB`;
@@ -133,7 +188,9 @@ function drawJob() {
   const pct = b && b.total ? Math.min(100, Math.round((b.done / b.total) * 100)) : null;
   jobEl.className = "panel job" + (j.error ? " failed" : j.done ? " ok" : "");
   jobEl.replaceChildren(...[
-    el("h3", {}, j.error ? "Install failed" : j.done ? "Installed" : `Installing ${j.name}`),
+    el("h3", {}, j.kind === "uninstall"
+      ? (j.error ? "Uninstall failed" : j.done ? "Uninstalled" : `Uninstalling ${j.name}`)
+      : (j.error ? "Install failed" : j.done ? "Installed" : `Installing ${j.name}`)),
     el("p", { class: j.error ? "bad" : "" }, j.error || j.step),
     !j.done && b && el("div", { class: "bar" }, el("span", { style: { width: `${pct ?? 0}%` } })),
     !j.done && b && el("p", { class: "note" }, b.total ? `${mb(b.done)} of ${mb(b.total)} · ${pct}%` : mb(b.done)),
@@ -406,22 +463,57 @@ function addonPage(route) {
 
 function installButton(m, setTab) {
   const busy = state.job && !state.job.done;
+  const mine = busy && state.job.id === m.id;
   if (!state.retrobatOk) {
     return el("button", { class: "btn primary big", type: "button", on: { click: () => go({ page: "settings" }) } },
       icon("folder"), "Connect RetroBat");
   }
   const have = state.installed.get(m.id);
+  if (have) checkUpdates(m);
+  const u = state.updates.get(m.id);
+  const update = have && u && u !== "checking" && u.updateAvailable;
+  const label = mine ? (state.job.kind === "uninstall" ? "Uninstalling…" : "Installing…")
+    : !have ? "Install" : update ? "Update" : "Reinstall";
+  const status = !have ? null
+    : u === "checking" || !u ? "Checking for updates…"
+    : u.error ? `Couldn't check for updates: ${u.error}`
+    : update ? `New: ${u.emulators.filter((e) => e.latest && e.latest !== e.installed).map((e) => `${e.id} ${e.latest}`).join(", ")}`
+    : u.emulators.some((e) => e.error) ? "Couldn't check every emulator for updates"
+    : "Up to date";
   return el("div", { class: "cta-stack" },
     el("button", {
       class: "btn primary big", type: "button", disabled: busy,
       on: { click: () => { setTab("overview"); startInstall(m); } },
-    }, icon("download"), busy && state.job.id === m.id ? "Installing…" : have ? "Update" : "Install"),
+    }, icon("download"), label),
     have && el("small", { class: "note" }, `Installed: ${have.emulators.map((e) => `${e.id} ${e.version}`).join(", ")}`),
+    status && el("small", { class: update ? "note good" : "note" }, status),
+    have && el("button", {
+      class: "btn danger", type: "button", disabled: busy,
+      on: { click: () => { state.confirmUninstall = m.id; setTab("overview"); render(); } },
+    }, icon("trash"), "Uninstall"),
     el("button", { class: "btn", type: "button", on: { click: () => setTab("plan") } }, icon("plan"), "What it changes"));
+}
+
+function uninstallPanel(m) {
+  if (state.confirmUninstall !== m.id || !state.installed.has(m.id)) return null;
+  const names = m.retrobat.emulators.map((e) => e.name).join(" and ");
+  const dataDirs = m.retrobat.emulators.filter((e) => e.dataDir).map((e) => `${e.emulatorDir}/${e.dataDir}`.replaceAll("/", "\\"));
+  const box = el("input", { type: "checkbox" });
+  return el("div", { class: "panel job failed" },
+    el("h3", {}, `Uninstall ${m.name}?`),
+    el("p", {}, builtin(m)
+      ? `Removes ${names} from RetroBat. RetroBat's ${m.retrobat.systemId} system and its own files stay, and so do your games and the bios folder.`
+      : `Removes ${names} and the ${m.retrobat.systemId} system from RetroBat. Your games in roms\\${m.retrobat.systemId} and the bios folder stay.`),
+    dataDirs.length > 0 && el("label", { class: "check" }, box,
+      el("span", {}, `Also delete saves, settings and the keys copied into ${dataDirs.join(", ")}`)),
+    el("div", { class: "row" },
+      el("button", { class: "btn danger", type: "button", on: { click: () => startUninstall(m, box.checked) } }, icon("trash"), "Uninstall"),
+      el("button", { class: "btn", type: "button", on: { click: () => { state.confirmUninstall = null; render(); } } }, "Cancel")));
 }
 
 function overviewTab(m) {
   return [
+    uninstallPanel(m),
     jobPanel(m),
     el("div", { class: "panel stats" },
       el("div", {}, el("small", {}, "Version"), el("strong", {}, m.version)),
@@ -430,7 +522,9 @@ function overviewTab(m) {
     el("div", { class: "panel" },
       el("h3", {}, "About"),
       el("p", {}, m.description || "No description yet."),
-      el("p", { class: "note" }, `Adds a “${m.retrobat.systemId}” system to EmulationStation through RUA's own es_systems_rua.cfg.`)),
+      el("p", { class: "note" }, builtin(m)
+        ? `Fills RetroBat's own “${m.retrobat.systemId}” system: RetroBat runs the emulators, RUA only gets them.`
+        : `Adds a “${m.retrobat.systemId}” system to EmulationStation through RUA's own es_systems_rua.cfg.`)),
     emulatorsPanel(m),
     biosPanel(m),
     m.warnings.length > 0 && el("div", { class: "panel" },
@@ -453,14 +547,20 @@ function biosPanel(m) {
   if (folders.size === 0) return null;
   const names = m.retrobat.emulators.map((e) => e.name);
   const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  const installed = state.retrobatOk && state.installed.has(m.id);
   return el("div", { class: "panel" },
     el("h3", {}, "Keys and firmware"),
-    el("p", {}, `Put your own files in RetroBat's bios folder. RUA gives them to ${who} before every game, so they live in one place.`),
+    el("p", {}, builtin(m)
+      ? `Put your own files in RetroBat's bios folder. RUA copies them into ${who} when it installs them; after you add or change them, copy them again here.`
+      : `Put your own files in RetroBat's bios folder. RUA gives them to ${who} before every game, so they live in one place.`),
     el("dl", { class: "facts" }, [...folders].map(([dir, files]) =>
-      el("div", {}, el("dt", {}, dir.replaceAll("/", "\\")), el("dd", {}, [...files].join(", "))))));
+      el("div", {}, el("dt", {}, dir.replaceAll("/", "\\")), el("dd", {}, [...files].join(", "))))),
+    installed && el("button", { class: "btn", type: "button", on: { click: (ev) => syncBios(m, ev.currentTarget) } },
+      icon("download"), "Copy keys and firmware"));
 }
 
 function sourceText(src) {
+  if (src.type === "forgejo-release") return `${src.host}, newest release`;
   if (src.type !== "github-release") return src.type.replace("-", " ");
   return `${src.repo} on GitHub, newest ${src.prerelease ? "build" : "release"}`;
 }
@@ -470,18 +570,19 @@ function emulatorsPanel(m) {
   const many = m.retrobat.emulators.length > 1;
   return el("div", { class: "panel" },
     el("h3", {}, many ? `${m.retrobat.emulators.length} emulators` : "Emulator"),
-    many && el("p", { class: "note" },
-      `${m.retrobat.emulators[0].name} runs games unless you pick another in EmulationStation, for the whole system or for one game.`),
+    many && el("p", { class: "note" }, builtin(m)
+      ? "Pick which one runs games in EmulationStation, for the whole system or for one game."
+      : `${m.retrobat.emulators[0].name} runs games unless you pick another in EmulationStation, for the whole system or for one game.`),
     el("div", { class: "emu-list" }, m.retrobat.emulators.map((e, i) =>
       el("div", { class: "emu" },
         el("div", { class: "emu-head" },
           el("strong", {}, e.name),
-          i === 0 && many && el("span", { class: "tag" }, "Default"),
+          i === 0 && many && !builtin(m) && el("span", { class: "tag" }, "Default"),
           el("span", { class: "emu-ver" }, /^\d/.test(e.version) ? `v${e.version}` : cap(e.version))),
         el("dl", { class: "facts" }, [
           ["Folder", e.emulatorDir],
           ["Program", e.executable],
-          ["Saves & settings", e.dataDir ? `${e.emulatorDir}/${e.dataDir}` : "The emulator's own"],
+          ["Saves & settings", e.dataDir ? `${e.emulatorDir}/${e.dataDir}` : builtin(m) ? "Where RetroBat keeps them" : "The emulator's own"],
           ["Download", sourceText(e.source)],
         ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))))));
 }
@@ -512,6 +613,11 @@ function planTab(m) {
 }
 
 function sidecarTab(m) {
+  if (builtin(m)) {
+    return [el("div", { class: "panel" },
+      el("h3", {}, "EmulationStation system entry"),
+      el("p", {}, `None: ${m.name} fills RetroBat's own “${m.retrobat.systemId}” system, so RUA adds nothing to EmulationStation.`))];
+  }
   const pre = el("pre", { class: "code" }, "…");
   call("preview_sidecar_cfg", { manifestsJson: JSON.stringify([m]) })
     .then((xml) => (pre.textContent = xml))
@@ -532,18 +638,28 @@ function libraryPage() {
   return [...head, el("div", { class: "lib-list" }, [...state.installed.values()].map((a) =>
     el("button", { class: "panel lib-item", type: "button", on: { click: () => go({ page: "addon", id: a.manifest.id, tab: "overview" }) } },
       el("div", {},
-        el("strong", {}, a.manifest.name),
+        el("strong", {}, a.manifest.name, state.updates.get(a.manifest.id)?.updateAvailable ? el("span", { class: "tag" }, "Update") : null),
         el("small", { class: "note" }, `${a.manifest.retrobat.systemId} system · installed ${new Date(a.installedAt * 1000).toLocaleString()}`)),
       el("dl", { class: "facts" }, a.emulators.map((e) =>
         el("div", {}, el("dt", {}, e.id), el("dd", {}, e.version)))))))];
 }
 
 function updatesPage() {
-  return [
-    el("h1", { class: "page-title" }, "Updates"),
-    el("p", { class: "page-sub" }, "New versions of the add-ons you installed."),
-    emptyState("download", "You're up to date", "Nothing installed with RUA yet."),
-  ];
+  const head = [el("h1", { class: "page-title" }, "Updates"), el("p", { class: "page-sub" }, "New versions of the add-ons you installed.")];
+  if (state.installed.size === 0) return [...head, emptyState("download", "Nothing to update", "Nothing installed with RUA yet.")];
+  const addons = [...state.installed.values()].map((a) => state.manifests.find((m) => m.id === a.manifest.id) || a.manifest);
+  addons.forEach((m) => checkUpdates(m));
+  return [...head,
+    el("button", { class: "btn", type: "button", on: { click: () => addons.forEach((m) => checkUpdates(m, { force: true })) } }, icon("download"), "Check again"),
+    el("div", { class: "lib-list", style: { marginTop: "14px" } }, addons.map((m) => {
+      const u = state.updates.get(m.id);
+      const line = u === "checking" || !u ? "Checking…" : u.error ? `Couldn't check: ${u.error}`
+        : u.emulators.map((e) => e.error ? `${e.id}: couldn't check`
+          : e.latest && e.latest !== e.installed ? `${e.id} ${e.installed || "not installed"} → ${e.latest}` : `${e.id} ${e.installed} (newest)`).join(" · ");
+      return el("button", { class: "panel lib-item", type: "button", on: { click: () => go({ page: "addon", id: m.id, tab: "overview" }) } },
+        el("div", {}, el("strong", {}, m.name, u?.updateAvailable ? el("span", { class: "tag" }, "Update") : null), el("small", { class: "note" }, line)),
+        el("span", { class: "note" }, u?.updateAvailable ? "Open to update" : ""));
+    }))];
 }
 
 function settingsPage() {

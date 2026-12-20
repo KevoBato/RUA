@@ -27,6 +27,12 @@ pub enum InstallError {
     Invalid(String),
     #[error("RetroBat already has a \"{0}\" system")]
     SystemExists(String),
+    #[error("this RetroBat has no \"{0}\" system")]
+    NoSuchSystem(String),
+    #[error("{0} isn't installed with RUA")]
+    NotInstalled(String),
+    #[error("couldn't reach {host} for {repo}: {reason}")]
+    Forge { host: String, repo: String, reason: String },
     #[error("couldn't reach GitHub for {repo}: {reason}")]
     Github { repo: String, reason: String },
     #[error("{repo} has no release with a file named like {asset}")]
@@ -66,7 +72,8 @@ pub struct ResolvedDownload {
     pub version: String,
     pub file_name: String,
     pub url: String,
-    pub sha256: String,
+    /// The checksum the source lists. Forgejo sites list none.
+    pub sha256: Option<String>,
     pub size: Option<u64>,
 }
 
@@ -170,8 +177,72 @@ pub fn pick_release(
         version: release.tag_name.clone(),
         file_name: asset.name.clone(),
         url: asset.browser_download_url.clone(),
-        sha256,
+        sha256: Some(sha256),
         size: Some(asset.size),
+    })
+}
+
+// ---- Forgejo (a project's own site) ----
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ForgeRelease {
+    pub tag_name: String,
+    #[serde(default)]
+    pub draft: bool,
+    #[serde(default)]
+    pub prerelease: bool,
+    #[serde(default)]
+    pub assets: Vec<ForgeAsset>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ForgeAsset {
+    pub name: String,
+    #[serde(default)]
+    pub size: u64,
+    pub browser_download_url: String,
+}
+
+/// The host of an `https://` URL, or None for anything else (`http`, a
+/// user or port in it).
+fn https_host(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("https://")?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    (!host.is_empty() && !host.contains(['@', ':'])).then_some(host)
+}
+
+/// Like [`pick_release`] for a Forgejo/Gitea site: the newest matching
+/// release, whose file must come over HTTPS from the site itself or one of
+/// `downloadHosts`. There's no checksum to hold it to.
+pub fn pick_forge_release(
+    emulator_id: &str,
+    source: &SourceSpec,
+    releases: &[ForgeRelease],
+) -> Result<ResolvedDownload, InstallError> {
+    let repo = source.repo.clone().unwrap_or_default();
+    let host = source.host.clone().unwrap_or_default();
+    let found = releases
+        .iter()
+        .filter(|r| !r.draft && (source.prerelease || !r.prerelease))
+        .find_map(|r| r.assets.iter().find(|a| source.asset_matches(&a.name)).map(|a| (r, a)));
+    let Some((release, asset)) = found else {
+        return Err(InstallError::NoRelease { repo, asset: source.asset.clone().unwrap_or_default() });
+    };
+    let allowed = std::iter::once(&host).chain(&source.download_hosts);
+    let url_host = https_host(&asset.browser_download_url);
+    if !url_host.is_some_and(|h| allowed.into_iter().any(|a| a.eq_ignore_ascii_case(h))) {
+        return Err(InstallError::Unverifiable(format!(
+            "{} isn't served from {host}: {}",
+            asset.name, asset.browser_download_url
+        )));
+    }
+    Ok(ResolvedDownload {
+        emulator_id: emulator_id.to_string(),
+        version: release.tag_name.clone(),
+        file_name: asset.name.clone(),
+        url: asset.browser_download_url.clone(),
+        sha256: None,
+        size: (asset.size > 0).then_some(asset.size),
     })
 }
 
@@ -200,6 +271,20 @@ pub fn resolve(emulator: &EmulatorSpec) -> Result<ResolvedDownload, InstallError
                 .map_err(|e| gh(e.to_string()))?;
             pick_release(&emulator.id, source, &releases)
         }
+        "forgejo-release" => {
+            let repo = source.repo.clone().unwrap_or_default();
+            let host = source.host.clone().unwrap_or_default();
+            let forge = |reason: String| InstallError::Forge { host: host.clone(), repo: repo.clone(), reason };
+            let url = format!("https://{host}/api/v1/repos/{repo}/releases?limit=30");
+            let releases: Vec<ForgeRelease> = agent()
+                .get(&url)
+                .set("Accept", "application/json")
+                .call()
+                .map_err(|e| forge(e.to_string()))?
+                .into_json()
+                .map_err(|e| forge(e.to_string()))?;
+            pick_forge_release(&emulator.id, source, &releases)
+        }
         _ => {
             let url = source.url.clone().unwrap_or_default();
             let file_name = url.rsplit('/').next().unwrap_or("download.zip").to_string();
@@ -208,7 +293,7 @@ pub fn resolve(emulator: &EmulatorSpec) -> Result<ResolvedDownload, InstallError
                 version: emulator.version.clone(),
                 file_name,
                 url,
-                sha256: source.sha256.clone().unwrap_or_default().to_ascii_lowercase(),
+                sha256: source.sha256.as_ref().map(|h| h.to_ascii_lowercase()),
                 size: None,
             })
         }
@@ -237,12 +322,12 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// Downloads `dl` into `dir` and checks it, or reuses an earlier download
-/// that already matches. Returns the file.
+/// that already matches. Returns the file and its SHA-256.
 pub fn download(
     dl: &ResolvedDownload,
     dir: &Path,
     progress: &dyn Fn(Progress),
-) -> Result<PathBuf, InstallError> {
+) -> Result<(PathBuf, String), InstallError> {
     fs::create_dir_all(dir).map_err(io_err("couldn't create", dir))?;
     // The name comes from GitHub: keep only what is safe in a file name
     let safe: String = dl
@@ -251,8 +336,11 @@ pub fn download(
         .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' })
         .collect();
     let dest = dir.join(format!("{}-{safe}", dl.emulator_id));
-    if dest.is_file() && sha256_file(&dest).is_ok_and(|h| h == dl.sha256) {
-        return Ok(dest);
+    // Only a file with a known checksum can be reused
+    if let Some(expected) = &dl.sha256 {
+        if dest.is_file() && sha256_file(&dest).is_ok_and(|h| &h == expected) {
+            return Ok((dest, expected.clone()));
+        }
     }
 
     let failed = |reason: String| InstallError::Download { file: dl.file_name.clone(), reason };
@@ -285,12 +373,23 @@ pub fn download(
     progress(Progress::Bytes { emulator: dl.emulator_id.clone(), done, total });
 
     let actual = hex(&hasher.finalize());
-    if actual != dl.sha256 {
-        let _ = fs::remove_file(&part);
-        return Err(InstallError::Checksum { file: dl.file_name.clone(), expected: dl.sha256.clone(), actual });
+    if let Some(expected) = &dl.sha256 {
+        if &actual != expected {
+            let _ = fs::remove_file(&part);
+            return Err(InstallError::Checksum { file: dl.file_name.clone(), expected: expected.clone(), actual });
+        }
+    }
+    if let Some(size) = dl.size {
+        if size != done {
+            let _ = fs::remove_file(&part);
+            return Err(failed(format!("got {done} bytes, the site lists {size}")));
+        }
+    }
+    if dest.exists() {
+        let _ = fs::remove_file(&dest);
     }
     fs::rename(&part, &dest).map_err(io_err("couldn't save", &dest))?;
-    Ok(dest)
+    Ok((dest, actual))
 }
 
 // ---- unzip and swap ----
@@ -344,9 +443,17 @@ fn now() -> u64 {
 
 /// Puts the new program files `new_root` in place at the emulator's folder.
 /// An existing folder goes to `backup` (the previous backup of it is dropped),
-/// and its data folder moves into the new one, so saves, settings and keys
-/// stay. Nothing is lost if a step fails: the old folder is put back.
-pub fn swap_in(new_root: &Path, target: &Path, data_dir: Option<&str>, backup: &Path) -> Result<(), InstallError> {
+/// and the `kept` entries in it (the data folder, files that are RetroBat's)
+/// move into the new one, so saves, settings and keys stay. Nothing is lost
+/// if a step fails: the old folder is put back.
+pub fn swap_in(new_root: &Path, target: &Path, kept: &[String], backup: &Path) -> Result<(), InstallError> {
+    let mut moved: Vec<&String> = Vec::new();
+    let put_back = |moved: &[&String]| {
+        for k in moved {
+            let _ = fs::rename(new_root.join(k), backup.join(k));
+        }
+        let _ = fs::rename(backup, target);
+    };
     if target.exists() {
         if backup.exists() {
             fs::remove_dir_all(backup).map_err(io_err("couldn't clear the old backup", backup))?;
@@ -356,41 +463,43 @@ pub fn swap_in(new_root: &Path, target: &Path, data_dir: Option<&str>, backup: &
         }
         // Fails here, with nothing changed, if the emulator is running
         fs::rename(target, backup).map_err(io_err("couldn't move aside (is the emulator open?)", target))?;
-        if let Some(data) = data_dir {
-            let old_data = backup.join(data);
-            let new_data = new_root.join(data);
-            if old_data.exists() {
-                let moved = (|| {
-                    if new_data.exists() {
-                        fs::remove_dir_all(&new_data)?;
-                    }
-                    fs::rename(&old_data, &new_data)
-                })();
-                if let Err(e) = moved {
-                    let _ = fs::rename(backup, target);
-                    return Err(io_err("couldn't keep the emulator's data", &old_data)(e));
-                }
+        for k in kept {
+            let old = backup.join(k);
+            if !old.exists() {
+                continue;
             }
+            let new = new_root.join(k);
+            let result = (|| {
+                if new.is_dir() {
+                    fs::remove_dir_all(&new)?;
+                } else if new.exists() {
+                    fs::remove_file(&new)?;
+                }
+                fs::rename(&old, &new)
+            })();
+            if let Err(e) = result {
+                put_back(&moved);
+                return Err(io_err("couldn't keep", &old)(e));
+            }
+            moved.push(k);
         }
     }
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(io_err("couldn't create", parent))?;
     }
     if let Err(e) = fs::rename(new_root, target) {
-        // Put the old folder and its data back
         if backup.exists() && !target.exists() {
-            if let Some(data) = data_dir {
-                let _ = fs::rename(new_root.join(data), backup.join(data));
-            }
-            let _ = fs::rename(backup, target);
+            put_back(&moved);
         }
         return Err(io_err("couldn't put in place", target)(e));
     }
-    if let Some(data) = data_dir {
-        let d = target.join(data);
-        fs::create_dir_all(&d).map_err(io_err("couldn't create", &d))?;
-    }
     Ok(())
+}
+
+/// What stays in an emulator's folder through updates: its data folder and
+/// the manifest's `keep` entries.
+fn kept_entries(emu: &EmulatorSpec) -> Vec<String> {
+    emu.data_dir.iter().map(|d| d.split('/').next().unwrap_or(d).to_string()).chain(emu.keep.iter().cloned()).collect()
 }
 
 // ---- installed state and system files ----
@@ -419,10 +528,16 @@ fn write_atomic(path: &Path, contents: &str) -> Result<(), InstallError> {
 /// and the one `es_systems_rua.cfg`.
 pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Result<(), InstallError> {
     let manifests: Vec<AddonManifest> = state.addons.iter().map(|a| a.manifest.clone()).collect();
-    for m in &manifests {
+    for m in manifests.iter().filter(|m| !m.retrobat.builtin_system) {
         write_atomic(&paths.launch_table(&m.retrobat.system_id), &generate_launch_table(m)?)?;
     }
-    write_atomic(&paths.sidecar_systems_cfg(), &generate_sidecar_systems_cfg(&manifests)?)?;
+    let sidecar = paths.sidecar_systems_cfg();
+    if manifests.iter().any(|m| !m.retrobat.builtin_system) {
+        write_atomic(&sidecar, &generate_sidecar_systems_cfg(&manifests)?)?;
+    } else if sidecar.exists() {
+        // No systems of RUA's own left: ES goes back to RetroBat's alone
+        fs::remove_file(&sidecar).map_err(io_err("couldn't remove", &sidecar))?;
+    }
     write_atomic(
         &installed_state_path(paths),
         &(serde_json::to_string_pretty(state).expect("plain data serializes") + "\n"),
@@ -463,7 +578,11 @@ fn install_addon_inner(
         return Err(InstallError::Invalid(format!("no RetroBat in {}", paths.root.display())));
     }
     let system = &manifest.retrobat.system_id;
-    if paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system)) {
+    let retrobat_has_it = paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system));
+    if manifest.retrobat.builtin_system && !retrobat_has_it {
+        return Err(InstallError::NoSuchSystem(system.clone()));
+    }
+    if !manifest.retrobat.builtin_system && retrobat_has_it {
         return Err(InstallError::SystemExists(system.clone()));
     }
     let step = |emulator: &str, step: &str, detail: String| {
@@ -481,7 +600,7 @@ fn install_addon_inner(
         let dl = resolve(emu)?;
 
         step(&emu.id, "downloading", format!("{} {} ({})", emu.name, dl.version, dl.file_name));
-        let file = download(&dl, &downloads_dir, progress)?;
+        let (file, sha256) = download(&dl, &downloads_dir, progress)?;
         downloaded.push(file.clone());
 
         step(&emu.id, "unzipping", format!("Unzipping {}", dl.file_name));
@@ -496,10 +615,13 @@ fn install_addon_inner(
         step(&emu.id, "installing", format!("Putting {} in {}", emu.name, emu.emulator_dir));
         let target = paths.emulator_dir(emu);
         let backup = paths.user_rua_dir().join("backups").join(&manifest.id).join(&emu.id);
-        let swapped = swap_in(&root, &target, emu.data_dir.as_deref(), &backup);
+        let swapped = swap_in(&root, &target, &kept_entries(emu), &backup);
         let _ = fs::remove_dir_all(&staging);
         swapped?;
         if let Some(data) = &emu.data_dir {
+            // The emulator only runs portable while its data folder exists
+            let d = target.join(data);
+            fs::create_dir_all(&d).map_err(io_err("couldn't create", &d))?;
             for sub in &emu.data_subdirs {
                 let d = target.join(data).join(sub);
                 fs::create_dir_all(&d).map_err(io_err("couldn't create", &d))?;
@@ -510,16 +632,23 @@ fn install_addon_inner(
             id: emu.id.clone(),
             version: dl.version,
             file_name: dl.file_name,
-            sha256: dl.sha256,
+            sha256,
         });
     }
 
-    step("", "system", format!("Adding the {system} system to EmulationStation"));
+    if manifest.retrobat.builtin_system {
+        step("", "system", "Giving the emulators your keys and firmware".to_string());
+    } else {
+        step("", "system", format!("Adding the {system} system to EmulationStation"));
+    }
     for dir in std::iter::once(paths.roms_dir(manifest)).chain(
         manifest.retrobat.emulators.iter().flat_map(|e| &e.bios_files).map(|b| paths.rel(&b.from)),
     ) {
         fs::create_dir_all(&dir).map_err(io_err("couldn't create", &dir))?;
     }
+    // RetroBat starts these emulators, not RUA: they get the keys and
+    // firmware now (and again with sync_bios_files)
+    sync_addon_bios(paths, manifest)?;
     let record = InstalledAddon { manifest: manifest.clone(), installed_at: stamp, emulators: installed };
     let mut state = read_installed(paths);
     state.addons.retain(|a| a.manifest.id != manifest.id);
@@ -530,6 +659,141 @@ fn install_addon_inner(
         let _ = fs::remove_file(f);
     }
     Ok(record)
+}
+
+// ---- keys and firmware ----
+
+/// Copies every emulator's keys and firmware from RetroBat's bios folder, as
+/// `RUA.exe --launch` does before each game. Returns how many files changed.
+pub fn sync_addon_bios(paths: &RetroBatPaths, manifest: &AddonManifest) -> Result<usize, InstallError> {
+    let mut changed = 0;
+    for emu in &manifest.retrobat.emulators {
+        if !paths.emulator_dir(emu).is_dir() {
+            continue;
+        }
+        for copy in crate::launch::bios_copies(paths, &emu.emulator_dir, &emu.bios_files) {
+            changed += crate::launch::sync_bios(&copy).map_err(io_err("couldn't copy into", &copy.to))?;
+        }
+    }
+    Ok(changed)
+}
+
+// ---- updates ----
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmulatorUpdate {
+    pub id: String,
+    pub installed: Option<String>,
+    pub latest: Option<String>,
+    /// Why the newest version couldn't be found.
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheck {
+    pub addon_id: String,
+    pub installed: bool,
+    /// An emulator has a newer release than the installed one, or an
+    /// emulator the add-on now brings isn't installed.
+    pub update_available: bool,
+    pub emulators: Vec<EmulatorUpdate>,
+}
+
+/// Asks each emulator's source for its newest release and compares it with
+/// what's installed.
+pub fn check_updates(paths: &RetroBatPaths, manifest: &AddonManifest) -> UpdateCheck {
+    let state = read_installed(paths);
+    let record = state.addons.iter().find(|a| a.manifest.id == manifest.id);
+    let emulators: Vec<EmulatorUpdate> = manifest
+        .retrobat
+        .emulators
+        .iter()
+        .map(|emu| {
+            let installed = record
+                .and_then(|r| r.emulators.iter().find(|e| e.id == emu.id))
+                .map(|e| e.version.clone());
+            let (latest, error) = match resolve(emu) {
+                Ok(dl) => (Some(dl.version), None),
+                Err(e) => (None, Some(e.to_string())),
+            };
+            EmulatorUpdate { id: emu.id.clone(), installed, latest, error }
+        })
+        .collect();
+    let update_available = record.is_some()
+        && emulators.iter().any(|e| match (&e.installed, &e.latest) {
+            (Some(have), Some(new)) => have != new,
+            (None, _) => true,
+            _ => false,
+        });
+    UpdateCheck { addon_id: manifest.id.clone(), installed: record.is_some(), update_available, emulators }
+}
+
+// ---- uninstall ----
+
+/// Removes an add-on RUA installed: each emulator's program files (its data
+/// folder too with `delete_data`; never the `keep` entries, which are
+/// RetroBat's), RUA's backups of it, and its system files. ROMs and the bios
+/// folder are the player's and stay. Checks first that no emulator is
+/// running, so it doesn't stop halfway.
+pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool) -> Result<(), InstallError> {
+    let mut state = read_installed(paths);
+    let Some(record) = state.addons.iter().find(|a| a.manifest.id == addon_id).cloned() else {
+        return Err(InstallError::NotInstalled(addon_id.to_string()));
+    };
+    let manifest = &record.manifest;
+    manifest.validate().map_err(|e| InstallError::Invalid(e.to_string()))?;
+
+    // A folder whose files are open can't be renamed on Windows
+    for emu in &manifest.retrobat.emulators {
+        let target = paths.emulator_dir(emu);
+        if target.exists() {
+            let probe = target.with_file_name(format!("{}.rua-check", emu.id));
+            fs::rename(&target, &probe).map_err(io_err("couldn't remove (is the emulator open?)", &target))?;
+            fs::rename(&probe, &target).map_err(io_err("couldn't put back", &target))?;
+        }
+    }
+
+    for emu in &manifest.retrobat.emulators {
+        let target = paths.emulator_dir(emu);
+        let Ok(entries) = fs::read_dir(&target) else { continue };
+        let mut stays: Vec<String> = emu.keep.clone();
+        if !delete_data {
+            stays.extend(kept_entries(emu).into_iter().take(emu.data_dir.is_some() as usize));
+        }
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if stays.iter().any(|k| k.eq_ignore_ascii_case(&name)) {
+                continue;
+            }
+            let path = entry.path();
+            let removed = if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+            removed.map_err(io_err("couldn't remove", &path))?;
+        }
+        // An add-on's own emulator folder goes when nothing is left in it;
+        // RetroBat's own folders stay
+        if !manifest.retrobat.builtin_system {
+            let _ = fs::remove_dir(&target);
+        }
+    }
+
+    let backups = paths.user_rua_dir().join("backups").join(&manifest.id);
+    if backups.exists() {
+        fs::remove_dir_all(&backups).map_err(io_err("couldn't remove", &backups))?;
+    }
+    if !manifest.retrobat.builtin_system {
+        let table = paths.launch_table(&manifest.retrobat.system_id);
+        if table.exists() {
+            fs::remove_file(&table).map_err(io_err("couldn't remove", &table))?;
+        }
+    }
+    state.addons.retain(|a| a.manifest.id != addon_id);
+    write_system_files(paths, &state)
 }
 
 #[cfg(test)]
@@ -568,6 +832,8 @@ mod tests {
             repo: Some("o/r".into()),
             asset: Some(asset.into()),
             prerelease,
+            host: None,
+            download_hosts: Vec::new(),
         }
     }
 
@@ -581,7 +847,7 @@ mod tests {
         ];
         let stable = pick_release("emu", &source("emu-windows-x86_64.zip", false), &releases).unwrap();
         assert_eq!(stable.version, "build-715");
-        assert_eq!(stable.sha256, "b".repeat(64), "lowercased");
+        assert_eq!(stable.sha256, Some("b".repeat(64)), "lowercased");
         let newest = pick_release("emu", &source("emu-windows-x86_64.zip", true), &releases).unwrap();
         assert_eq!(newest.version, "nightly");
 
@@ -655,11 +921,11 @@ mod tests {
             file_name: "emu.zip".into(),
             // Never fetched: the matching file is already there
             url: "https://invalid.invalid/emu.zip".into(),
-            sha256: sha.clone(),
+            sha256: Some(sha.clone()),
             size: None,
         };
         fs::write(d.join("emu-emu.zip"), body).unwrap();
-        assert_eq!(download(&dl, &d, &|_| {}).unwrap(), d.join("emu-emu.zip"));
+        assert_eq!(download(&dl, &d, &|_| {}).unwrap(), (d.join("emu-emu.zip"), sha.clone()));
         assert_eq!(sha256_file(&d.join("emu-emu.zip")).unwrap(), sha);
         fs::remove_dir_all(&d).ok();
     }
@@ -678,7 +944,9 @@ mod tests {
         fs::create_dir_all(&new).unwrap();
         fs::write(new.join("emu.exe"), "v2").unwrap();
 
-        swap_in(&new, &target, Some("user"), &backup).unwrap();
+        fs::write(target.join("Configure.bat"), "retrobat's").unwrap();
+        swap_in(&new, &target, &["user".into(), "Configure.bat".into(), "portable".into()], &backup).unwrap();
+        assert_eq!(fs::read_to_string(target.join("Configure.bat")).unwrap(), "retrobat's");
         assert_eq!(fs::read_to_string(target.join("emu.exe")).unwrap(), "v2");
         assert_eq!(fs::read_to_string(target.join("user").join("nand").join("save.bin")).unwrap(), "my save");
         assert_eq!(fs::read_to_string(backup.join("emu.exe")).unwrap(), "v1");
@@ -690,8 +958,115 @@ mod tests {
         fs::create_dir_all(&fresh).unwrap();
         fs::write(fresh.join("o.exe"), "x").unwrap();
         let t2 = d.join("emulators").join("other");
-        swap_in(&fresh, &t2, Some("user"), &d.join("backups").join("other")).unwrap();
-        assert!(t2.join("user").is_dir());
+        swap_in(&fresh, &t2, &["user".into()], &d.join("backups").join("other")).unwrap();
+        assert!(t2.join("o.exe").is_file());
         fs::remove_dir_all(&d).ok();
+    }
+
+    fn forge(tag: &str, url: &str) -> ForgeRelease {
+        ForgeRelease {
+            tag_name: tag.into(),
+            draft: false,
+            prerelease: false,
+            assets: vec![ForgeAsset { name: "Eden-Windows-v1-amd64-clang-pgo.zip".into(), size: 0, browser_download_url: url.into() }],
+        }
+    }
+
+    fn forge_source() -> SourceSpec {
+        SourceSpec {
+            source_type: "forgejo-release".into(),
+            url: None,
+            sha256: None,
+            repo: Some("eden-emu/eden".into()),
+            asset: Some("Eden-Windows-v*-amd64-clang-pgo.zip".into()),
+            prerelease: false,
+            host: Some("git.eden-emu.dev".into()),
+            download_hosts: vec!["stable.eden-emu.dev".into()],
+        }
+    }
+
+    #[test]
+    fn forge_files_only_from_the_projects_own_sites() {
+        let ok = pick_forge_release("eden", &forge_source(), &[forge("v1", "https://stable.eden-emu.dev/v1/Eden-Windows-v1-amd64-clang-pgo.zip")]).unwrap();
+        assert_eq!((ok.version.as_str(), ok.sha256.clone(), ok.size), ("v1", None, None));
+        assert!(pick_forge_release("eden", &forge_source(), &[forge("v1", "https://git.eden-emu.dev/x.zip")]).is_ok());
+        for bad in [
+            "http://stable.eden-emu.dev/v1/x.zip",
+            "https://stable.eden-emu.dev.evil.example/x.zip",
+            "https://evil.example/x.zip",
+            "https://user@stable.eden-emu.dev/x.zip",
+            "https://stable.eden-emu.dev:444/x.zip",
+        ] {
+            assert!(matches!(pick_forge_release("eden", &forge_source(), &[forge("v1", bad)]), Err(InstallError::Unverifiable(_))), "{bad}");
+        }
+    }
+
+    fn fake_root(tag: &str) -> RetroBatPaths {
+        let d = temp(tag);
+        fs::write(d.join("retrobat.exe"), "").unwrap();
+        fs::create_dir_all(d.join("emulationstation").join(".emulationstation")).unwrap();
+        fs::write(
+            d.join("emulationstation").join(".emulationstation").join("es_systems.cfg"),
+            "<systemList><system><name>switch</name></system></systemList>",
+        )
+        .unwrap();
+        RetroBatPaths::new(d)
+    }
+
+    fn record(paths: &RetroBatPaths, json: &str) -> AddonManifest {
+        let m: AddonManifest = serde_json::from_str(json).unwrap();
+        let mut state = read_installed(paths);
+        state.addons.push(InstalledAddon {
+            manifest: m.clone(),
+            installed_at: 1,
+            emulators: m.retrobat.emulators.iter().map(|e| InstalledEmulator {
+                id: e.id.clone(), version: "v1".into(), file_name: "x.zip".into(), sha256: "0".repeat(64),
+            }).collect(),
+        });
+        write_system_files(paths, &state).unwrap();
+        m
+    }
+
+    #[test]
+    fn uninstalling_retrobats_switch_leaves_retrobats_files() {
+        let paths = fake_root("uninstall-switch");
+        let m = record(&paths, include_str!("../../manifests/switch.manifest.json"));
+        assert!(!paths.sidecar_systems_cfg().exists(), "no system of RUA's own");
+        let eden = paths.rel("emulators/eden");
+        let ryu = paths.rel("emulators/ryujinx");
+        fs::create_dir_all(eden.join("user").join("nand")).unwrap();
+        fs::write(eden.join("eden.exe"), "").unwrap();
+        fs::write(eden.join("user").join("nand").join("save"), "s").unwrap();
+        fs::create_dir_all(ryu.join("publish")).unwrap();
+        fs::write(ryu.join("Ryujinx.exe"), "").unwrap();
+        fs::write(ryu.join("Configure Ryujinx.bat"), "rb").unwrap();
+        fs::create_dir_all(paths.user_rua_dir().join("backups").join("switch").join("eden")).unwrap();
+
+        uninstall_addon(&paths, &m.id, false).unwrap();
+        assert!(!eden.join("eden.exe").exists() && eden.join("user").join("nand").join("save").exists());
+        assert!(!ryu.join("Ryujinx.exe").exists() && !ryu.join("publish").exists());
+        assert!(ryu.join("Configure Ryujinx.bat").exists(), "RetroBat's file stays");
+        assert!(!paths.user_rua_dir().join("backups").join("switch").exists());
+        assert!(read_installed(&paths).addons.is_empty());
+        assert!(matches!(uninstall_addon(&paths, &m.id, false), Err(InstallError::NotInstalled(_))));
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn uninstalling_switch2_removes_its_system() {
+        let paths = fake_root("uninstall-switch2");
+        let m = record(&paths, include_str!("../../manifests/switch2.manifest.json"));
+        assert!(paths.sidecar_systems_cfg().exists() && paths.launch_table("switch2").exists());
+        let egl = paths.rel("emulators/eglantine");
+        fs::create_dir_all(egl.join("user").join("keys")).unwrap();
+        fs::write(egl.join("eglantine.exe"), "").unwrap();
+        fs::create_dir_all(paths.rel("roms/switch2")).unwrap();
+        fs::write(paths.rel("roms/switch2").join("game.xci"), "g").unwrap();
+
+        uninstall_addon(&paths, &m.id, true).unwrap();
+        assert!(!egl.exists(), "program and data gone");
+        assert!(!paths.sidecar_systems_cfg().exists() && !paths.launch_table("switch2").exists());
+        assert!(paths.rel("roms/switch2").join("game.xci").exists(), "games stay");
+        fs::remove_dir_all(&paths.root).ok();
     }
 }

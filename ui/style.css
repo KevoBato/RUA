@@ -547,3 +547,10 @@ input { font: inherit; color: inherit; }
 .lib-item { display: grid; grid-template-columns: 1fr minmax(240px, 40%); gap: 20px; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 .lib-item > div { display: flex; flex-direction: column; gap: 4px; }
 .lib-item:hover { border-color: var(--accent); }
+.btn.danger { color: #ff9b8f; border-color: #5a2a24; }
+.btn.danger:hover { background: #2a1512; border-color: #e05a4f; }
+.note.good { color: #6fd39a; }
+label.check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; cursor: pointer; }
+label.check input { margin-top: 3px; accent-color: #e05a4f; }
+.panel .row { display: flex; gap: 10px; flex-wrap: wrap; }
+.lib-item .tag { margin-left: 8px; }

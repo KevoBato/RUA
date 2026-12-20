@@ -134,7 +134,8 @@
                     "enum": [
                       "github-release",
                       "direct-release",
-                      "local-archive"
+                      "local-archive",
+                      "forgejo-release"
                     ]
                   },
                   "repo": {
@@ -161,6 +162,17 @@
                     "type": "string",
                     "pattern": "^[a-fA-F0-9]{64}$",
                     "description": "Required for direct-release / local-archive; github-release uses the digest GitHub lists."
+                  },
+                  "host": {
+                    "type": "string",
+                    "description": "forgejo-release: the project's own Forgejo/Gitea site, such as git.eden-emu.dev."
+                  },
+                  "downloadHosts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "forgejo-release: other sites its release files may come from (HTTPS only)."
                   }
                 },
                 "allOf": [
@@ -177,8 +189,36 @@
                         "repo",
                         "asset"
                       ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "forgejo-release"
+                        }
+                      }
                     },
-                    "else": {
+                    "then": {
+                      "required": [
+                        "host",
+                        "repo",
+                        "asset"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "direct-release",
+                            "local-archive"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
                       "required": [
                         "url",
                         "sha256"
@@ -249,6 +289,17 @@
                       "type": "boolean",
                       "default": false,
                       "description": "Remove matching files in to that from doesn't have (only once from has some)."
+                    },
+                    "toRoot": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "to is relative to the RetroBat folder and starts with saves/ (Ryujinx keeps its data there)."
+                    },
+                    "layout": {
+                      "enum": [
+                        "nca-folder"
+                      ],
+                      "description": "nca-folder: each file goes in as <id>.nca\\00, the way Ryujinx keeps installed firmware."
                     }
                   }
                 }
@@ -261,9 +312,23 @@
                   "pattern": "^[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)*$"
                 },
                 "description": "Folders RUA makes inside dataDir at install and before each game, such as config (stops Eglantine's first-start prompt to import another Eden install's data)."
+              },
+              "keep": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._ -]+$"
+                },
+                "description": "Top-level files or folders in emulatorDir that aren't the emulator's own (RetroBat's Configure Ryujinx.bat) and stay through updates and uninstalls."
               }
             }
           }
+        },
+        "builtinSystem": {
+          "type": "boolean",
+          "default": false,
+          "description": "The add-on fills one of RetroBat's own systems (such as switch): RUA puts the emulators where RetroBat expects them and RetroBat runs them. No es_systems_rua.cfg entry or launch table."
         }
       }
     },

@@ -16,6 +16,8 @@ pub enum GeneratorError {
     InvalidManifest { id: String, reason: String },
     #[error("RetroBat already has a \"{system}\" system: {id} must use another system id")]
     SystemExists { id: String, system: String },
+    #[error("RetroBat has no \"{system}\" system for {id} to fill")]
+    NoSuchSystem { id: String, system: String },
     #[error("I/O error writing {path}: {source}")]
     Io {
         path: String,
@@ -113,7 +115,8 @@ pub fn render_system_entry(manifest: &AddonManifest) -> String {
     )
 }
 
-/// Generates the full sidecar `es_systems_rua.cfg` XML document from validated manifests.
+/// Generates the full sidecar `es_systems_rua.cfg` XML document from validated
+/// manifests. Add-ons for RetroBat's own systems add no entry.
 pub fn generate_sidecar_systems_cfg(manifests: &[AddonManifest]) -> Result<String, GeneratorError> {
     let mut entries = Vec::with_capacity(manifests.len());
     for manifest in manifests {
@@ -122,6 +125,9 @@ pub fn generate_sidecar_systems_cfg(manifests: &[AddonManifest]) -> Result<Strin
                 id: manifest.id.clone(),
                 reason: err.to_string(),
             });
+        }
+        if manifest.retrobat.builtin_system {
+            continue;
         }
         entries.push(render_system_entry(manifest));
     }
@@ -179,8 +185,16 @@ pub fn generate_addon_install_plan(
     }
 
     let system = &manifest.retrobat.system_id;
-    if paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system)) {
+    let builtin = manifest.retrobat.builtin_system;
+    let retrobat_has_it = paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system));
+    if retrobat_has_it && !builtin {
         return Err(GeneratorError::SystemExists {
+            id: manifest.id.clone(),
+            system: system.clone(),
+        });
+    }
+    if builtin && !retrobat_has_it && !paths.builtin_system_names().is_empty() {
+        return Err(GeneratorError::NoSuchSystem {
             id: manifest.id.clone(),
             system: system.clone(),
         });
@@ -197,6 +211,11 @@ pub fn generate_addon_install_plan(
             bios_dirs.push(dir);
         }
     }
+    let bios_targets: Vec<PathBuf> = emulators
+        .iter()
+        .flat_map(|e| crate::launch::bios_copies(paths, &e.emulator_dir, &e.bios_files))
+        .map(|c| c.to)
+        .collect();
     let launch_dir = paths.launch_dir();
     let launch_table = paths.launch_table(system);
     let sidecar_cfg = paths.sidecar_systems_cfg();
@@ -208,6 +227,29 @@ pub fn generate_addon_install_plan(
             "Add-on requires user-supplied BIOS/firmware/keys (RUA never bundles copyrighted files)."
                 .to_string(),
         );
+    }
+
+    if builtin {
+        // RetroBat runs these itself: the emulators go where it expects them
+        return Ok(InstallPlan {
+            addon_id: manifest.id.clone(),
+            system_id: system.clone(),
+            version: manifest.version.clone(),
+            directories_to_create: emu_dirs
+                .iter()
+                .cloned()
+                .chain([paths.roms_dir(manifest)])
+                .chain(data_dirs)
+                .chain(bios_dirs)
+                .chain(bios_targets)
+                .collect(),
+            files_to_write: vec![PlannedFileWrite {
+                path: paths.user_rua_dir().join("installed.json"),
+                purpose: "RUA's record of what it installed (for updates and uninstalling)".to_string(),
+            }],
+            backup_required,
+            warnings,
+        });
     }
 
     Ok(InstallPlan {
@@ -279,17 +321,22 @@ mod tests {
                 repo: Some(format!("example/{id}")),
                 asset: Some(format!("{id}-windows-*.zip")),
                 prerelease: false,
+                host: None,
+                download_hosts: Vec::new(),
             },
             emulator_dir: format!("emulators/{id}"),
             executable: format!("{id}.exe"),
             args: vec!["-g".into(), "{rom}".into()],
             data_dir: Some("user".into()),
             data_subdirs: vec!["config".into()],
+            keep: Vec::new(),
             bios_files: vec![crate::manifest::BiosFiles {
                 from: "bios/switch2".into(),
                 files: vec!["prod.keys".into()],
                 to: "user/keys".into(),
                 mirror: false,
+                to_root: false,
+                layout: None,
             }],
         }
     }
@@ -309,6 +356,7 @@ mod tests {
                 rom_extensions: vec![".nsp".into(), ".xci".into()],
                 requires_bios: true,
                 bios_hints: vec!["bios/switch2/".into()],
+                builtin_system: false,
                 emulators: vec![emulator("eglantine"), emulator("lichii")],
             },
             requirements: None,

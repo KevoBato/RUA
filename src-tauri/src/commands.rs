@@ -5,7 +5,10 @@ use crate::retrobat::RetroBatPaths;
 use crate::verifier::{check_requirements, PreflightReport};
 
 /// Manifests shipped inside the app. Later these come from a signed catalog.
-const BUNDLED_MANIFESTS: &[&str] = &[include_str!("../../manifests/switch2.manifest.json")];
+const BUNDLED_MANIFESTS: &[&str] = &[
+    include_str!("../../manifests/switch.manifest.json"),
+    include_str!("../../manifests/switch2.manifest.json"),
+];
 
 /// Every bundled manifest that parses and validates.
 #[cfg_attr(feature = "tauri-app", tauri::command)]

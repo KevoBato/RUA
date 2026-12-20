@@ -53,13 +53,24 @@ pub enum Status {
 pub struct SourceSpec {
     /// `github-release`: the newest release of `repo` with a file matching
     /// `asset`, checked against the SHA-256 GitHub lists for it.
+    /// `forgejo-release`: the same from a project's own Forgejo/Gitea site
+    /// (`host`), for emulators that publish there. These sites list no
+    /// checksum, so RUA only takes files served over HTTPS from `host` or
+    /// `downloadHosts`, and records the SHA-256 of what it got.
     /// `direct-release` / `local-archive`: a fixed `url` and `sha256`.
     #[serde(rename = "type")]
     pub source_type: String,
     pub url: Option<String>,
     pub sha256: Option<String>,
-    /// `owner/name` on GitHub.
+    /// `owner/name` on GitHub or the Forgejo site.
     pub repo: Option<String>,
+    /// The Forgejo site, such as `git.eden-emu.dev`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// Other sites the release files may be served from (Eden's are on
+    /// `stable.eden-emu.dev`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub download_hosts: Vec<String>,
     /// The release file to take; `*` matches any text (such as a build date).
     pub asset: Option<String>,
     /// Whether pre-releases count as the newest release.
@@ -75,6 +86,11 @@ pub struct RetroBatSpec {
     pub requires_bios: bool,
     #[serde(default)]
     pub bios_hints: Vec<String>,
+    /// The add-on fills one of RetroBat's own systems (such as `switch`):
+    /// it puts the emulators where RetroBat expects them and RetroBat runs
+    /// them. RUA adds no system to EmulationStation and no launch table.
+    #[serde(default)]
+    pub builtin_system: bool,
     /// The emulators this system can run games with, the default first. Each
     /// shows in EmulationStation's emulator choice for the system and its games.
     pub emulators: Vec<EmulatorSpec>,
@@ -107,6 +123,11 @@ pub struct EmulatorSpec {
     /// unless `user\config` already exists.
     #[serde(default)]
     pub data_subdirs: Vec<String>,
+    /// Other files or folders in `emulator_dir` that aren't the emulator's
+    /// own and stay through updates and uninstalls, such as RetroBat's
+    /// `Configure Ryujinx.bat`. Top-level names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keep: Vec<String>,
     /// Files RUA copies from RetroBat's `bios` folder into the emulator
     /// before every game, such as keys and firmware.
     #[serde(default)]
@@ -122,8 +143,17 @@ pub struct BiosFiles {
     pub from: String,
     /// File names or patterns (`*.nca`) in `from`; only its top level.
     pub files: Vec<String>,
-    /// Where they go, inside the emulator's folder.
+    /// Where they go, inside the emulator's folder (or with `to_root`,
+    /// inside RetroBat's `saves` folder).
     pub to: String,
+    /// `to` is relative to the RetroBat folder and starts with `saves/`, for
+    /// emulators RetroBat keeps data for there (Ryujinx).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub to_root: bool,
+    /// How each file is laid out in `to`: as is, or `nca-folder`, the way
+    /// Ryujinx keeps installed firmware (`<id>.nca\00`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
     /// Make `to` hold exactly these files: matching files that are not in
     /// `from` are removed (only once `from` has at least one), as the
     /// emulator's own firmware install does.
@@ -140,8 +170,11 @@ impl BiosFiles {
         if !self.from.starts_with("bios/") || !is_safe_rel_path(&self.from) {
             return Err(bad("biosFiles.from", &self.from));
         }
-        if !is_safe_rel_path(&self.to) {
+        if !is_safe_rel_path(&self.to) || (self.to_root && !self.to.starts_with("saves/")) {
             return Err(bad("biosFiles.to", &self.to));
+        }
+        if !matches!(self.layout.as_deref(), None | Some("nca-folder")) {
+            return Err(bad("biosFiles.layout", self.layout.as_deref().unwrap_or("")));
         }
         if self.files.is_empty() || self.files.len() > 16 {
             return Err(bad("biosFiles.files", &self.files.join(" ")));
@@ -160,6 +193,16 @@ impl BiosFiles {
     /// Whether a file named `name` is one of these.
     pub fn matches(&self, name: &str) -> bool {
         self.files.iter().any(|p| glob_match(&p.to_ascii_lowercase(), &name.to_ascii_lowercase()))
+    }
+
+    /// The name a source file gets in `to`: itself, or for `nca-folder` the
+    /// folder `<id>.nca` (Ryujinx names it by the part before the first dot,
+    /// so `abc.cnmt.nca` becomes `abc.nca`).
+    pub fn dest_name(&self, name: &str) -> String {
+        match self.layout.as_deref() {
+            Some("nca-folder") => format!("{}.nca", name.split('.').next().unwrap_or(name)),
+            _ => name.to_string(),
+        }
     }
 }
 
@@ -298,6 +341,14 @@ impl EmulatorSpec {
                 return Err(bad("emulators.dataSubdirs", d));
             }
         }
+        if self.keep.len() > 16 || self.keep.iter().any(|k| !is_file_name(k)) {
+            return Err(bad("emulators.keep", &self.keep.join(" ")));
+        }
+        if let Some(d) = &self.data_dir {
+            if self.keep.iter().any(|k| k.eq_ignore_ascii_case(d)) {
+                return Err(bad("emulators.keep", d));
+            }
+        }
         if self.bios_files.len() > 8 {
             return Err(bad("emulators.biosFiles", "more than 8"));
         }
@@ -322,6 +373,29 @@ impl SourceSpec {
         }
         match self.source_type.as_str() {
             "github-release" => {
+                let repo = self.repo.as_deref().unwrap_or("");
+                let ok_part = |p: &str| !p.is_empty() && p != "." && p != ".."
+                    && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+                if !matches!(repo.split_once('/'), Some((o, n)) if ok_part(o) && ok_part(n)) {
+                    return Err(bad("source.repo", repo));
+                }
+                let asset = self.asset.as_deref().unwrap_or("");
+                if asset.is_empty() || asset.len() > 200
+                    || !asset.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | '*'))
+                {
+                    return Err(bad("source.asset", asset));
+                }
+            }
+            "forgejo-release" => {
+                let host = self.host.as_deref().unwrap_or("");
+                if !is_host(host) {
+                    return Err(bad("source.host", host));
+                }
+                for h in &self.download_hosts {
+                    if !is_host(h) {
+                        return Err(bad("source.downloadHosts", h));
+                    }
+                }
                 let repo = self.repo.as_deref().unwrap_or("");
                 let ok_part = |p: &str| !p.is_empty() && p != "." && p != ".."
                     && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
@@ -369,6 +443,17 @@ fn glob_match(pattern: &str, name: &str) -> bool {
         }
     }
     rest.len() >= last.len() && rest.ends_with(last)
+}
+
+/// A host name such as `git.eden-emu.dev`: no port, user or path.
+fn is_host(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 253
+        && s.contains('.')
+        && s.split('.').all(|l| {
+            !l.is_empty() && !l.starts_with('-') && !l.ends_with('-')
+                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
 }
 
 fn has_control(s: &str) -> bool {
@@ -474,9 +559,53 @@ mod tests {
             ("bios/switch2", "user/keys", "*"),
             ("bios/switch2", "user/keys", "..\\x"),
         ] {
-            let b = BiosFiles { from: from.into(), files: vec![files.into()], to: to.into(), mirror: false };
+            let b = BiosFiles { from: from.into(), files: vec![files.into()], to: to.into(), mirror: false, to_root: false, layout: None };
             assert!(b.validate().is_err(), "{from} {to} {files}");
         }
+    }
+
+    fn switch() -> AddonManifest {
+        serde_json::from_str(include_str!("../../manifests/switch.manifest.json")).expect("switch manifest parses")
+    }
+
+    #[test]
+    fn switch_fills_retrobats_own_system() {
+        let m = switch();
+        m.validate().expect("valid");
+        assert!(m.retrobat.builtin_system);
+        let ids: Vec<_> = m.retrobat.emulators.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, ["eden", "ryujinx"]);
+        let eden = &m.retrobat.emulators[0];
+        assert_eq!((eden.emulator_dir.as_str(), eden.executable.as_str()), ("emulators/eden", "eden.exe"));
+        assert!(eden.source.asset_matches("Eden-Windows-v0.2.1-amd64-clang-pgo.zip"));
+        assert!(!eden.source.asset_matches("Eden-Windows-v0.2.1-arm64-clang-pgo.zip"));
+        let ryu = &m.retrobat.emulators[1];
+        assert!(ryu.source.asset_matches("ryujinx-1.4.0-win_x64.zip"));
+        assert!(!ryu.source.asset_matches("ryujinx-1.4.0-win_arm64.zip"));
+        assert!(ryu.keep.contains(&"Configure Ryujinx.bat".to_string()));
+        for e in &m.retrobat.emulators {
+            assert!(e.bios_files.iter().all(|b| b.from.starts_with("bios/switch")));
+        }
+        let fw = ryu.bios_files.iter().find(|b| b.layout.is_some()).unwrap();
+        assert!(fw.to_root && fw.mirror);
+        assert_eq!(fw.dest_name("0a1b.cnmt.nca"), "0a1b.nca");
+    }
+
+    #[test]
+    fn forgejo_sources_name_their_sites() {
+        let mut m = switch();
+        m.retrobat.emulators[0].source.host = Some("evil.example/x".into());
+        assert!(m.validate().is_err());
+        let mut m = switch();
+        m.retrobat.emulators[0].source.download_hosts = vec!["user@host.example".into()];
+        assert!(m.validate().is_err());
+        let mut m = switch();
+        m.retrobat.emulators[1].keep = vec!["..\\x".into()];
+        assert!(m.validate().is_err());
+        let mut m = switch();
+        let b = m.retrobat.emulators[1].bios_files.iter_mut().find(|b| b.to_root).unwrap();
+        b.to = "system/x".into();
+        assert!(m.validate().is_err(), "toRoot only into saves");
     }
 
     #[test]

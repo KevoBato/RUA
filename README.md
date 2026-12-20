@@ -103,37 +103,80 @@ command that starts with a quoted `.bat` and has more quoted arguments loses its
 outer quotes and never runs. A failed launch is written to
 `user\rua\launch\last-error.log`.
 
-## Installing
+## The add-ons
+
+- **Switch** (`manifests/switch.manifest.json`) fills RetroBat's own `switch`
+  system (`"builtinSystem": true`). RetroBat has the system and runs the
+  emulators but doesn't ship them, so RUA gets them and puts them where
+  RetroBat's emulatorLauncher looks: [Eden](https://eden-emu.dev) in
+  `emulators\eden` and [Ryujinx](https://ryujinx.app) in `emulators\ryujinx`,
+  from each project's own site (`git.eden-emu.dev`, `git.ryujinx.app`). RUA adds
+  no system and no launch table; RetroBat runs them as it always does. Citron,
+  Sudachi and yuzu, the system's other emulators, have no official downloads
+  left (Citron Neo's GitHub was taken down in November 2026; the others ended).
+- **Switch 2** (`manifests/switch2.manifest.json`) adds a `switch2` system of
+  RUA's own with Eglantine and Lichii.
+
+## Installing, updating, uninstalling
 
 The add-on page's **Install** button installs every emulator of the add-on
 (`src-tauri/src/install.rs`):
 
-1. Finds the release: for `github-release` sources, the newest release of the
-   repo with a file matching `asset` (pre-releases only when `prerelease`).
-   Only that repo's own release files, and only ones GitHub lists a SHA-256 for.
-2. Downloads it to `user\rua\downloads`, checking the SHA-256 as it goes. A
-   download that already matches is reused, so a retry doesn't fetch it again.
+1. Finds the release: the newest release with a file matching `asset`
+   (pre-releases only when `prerelease`). For `github-release`, only that repo's
+   own release files, and only ones GitHub lists a SHA-256 for. For
+   `forgejo-release` (a project's own Forgejo site, which lists no checksums),
+   only files served over HTTPS from that site or its `downloadHosts`.
+2. Downloads it to `user\rua\downloads`, checking the SHA-256 as it goes when
+   there is one, and the size when the site lists it. A download that matches a
+   known SHA-256 is reused, so a retry doesn't fetch it again. The SHA-256 of
+   every file installed is recorded either way.
 3. Unzips it to `user\rua\tmp`, refusing entries that point outside the folder.
 4. Swaps it in: an existing `emulators\<emulator>` moves to
    `user\rua\backups\<add-on>\<emulator>` (one backup each), and its data
-   folder (`user`) moves into the new copy, so saves, settings and keys stay.
-5. Once every emulator is in: the ROM and bios folders, the launch table,
-   `es_systems_rua.cfg`, and `user\rua\installed.json` (what's installed, with
-   each file's version and SHA-256). Then the downloads are deleted.
+   folder (`user`) and `keep` entries (RetroBat's own `Configure Ryujinx.bat`)
+   move into the new copy, so saves, settings and keys stay.
+5. Once every emulator is in: the ROM and bios folders, the keys and firmware
+   copied in, the launch table and `es_systems_rua.cfg` (not for RetroBat's own
+   systems), and `user\rua\installed.json` (what's installed, with each file's
+   version and SHA-256). Then the downloads are deleted.
 
 If a step fails, nothing already in place is lost, the system files aren't
-touched, and the temporary files are removed. Install again to update.
+touched, and the temporary files are removed.
+
+On an installed add-on's page RUA asks each source for its newest release: the
+button says **Update** when one is newer than what's installed, and **Reinstall**
+otherwise. The Updates page does the same for every installed add-on.
+
+**Uninstall** (under it) removes each emulator's program files and RUA's
+backups and system files. The emulators' data folders stay unless the player
+ticks "Also delete saves, settings and keys"; `keep` entries, the ROM folder
+and the bios folder always stay. For RetroBat's own systems the emulator
+folders go back to how RetroBat had them (`emulators\eden\user`,
+`emulators\ryujinx\Configure Ryujinx.bat`). It checks first that no emulator
+is open, so it doesn't stop halfway.
 
 ## Keys and firmware
 
-Players keep their own Switch 2 files in RetroBat's bios folder, in one place
-for both emulators:
+Players keep their own keys and firmware in RetroBat's bios folder, one place
+for all of an add-on's emulators:
 
 ```
-RetroBat\bios\switch2\prod.keys          (and title.keys)
-RetroBat\bios\switch2\firmware\*.nca      (the firmware's files, unzipped)
+RetroBat\bios\switch\prod.keys           (and title.keys)    Switch: Eden, Ryujinx
+RetroBat\bios\switch\firmware\*.nca       (the firmware, unzipped)
+RetroBat\bios\switch2\prod.keys          (and title.keys)    Switch 2: Eglantine, Lichii
+RetroBat\bios\switch2\firmware\*.nca
 ```
 
+Switch: RetroBat starts Eden and Ryujinx, not RUA, so RUA copies the files in
+when it installs them, and again when the player presses **Copy keys and
+firmware** on the add-on page. Eden gets them in `emulators\eden\user\keys` and
+`user\nand\system\Contents\registered`; Ryujinx in RetroBat's save folder for
+it, `saves\switch\ryujinx\portable\system` and
+`portable\bis\system\Contents\registered`, laid out as Ryujinx's own firmware
+install does (`<id>.nca\00`, `"layout": "nca-folder"`).
+
+Switch 2:
 Before each game, `RUA.exe --launch` copies them where the emulator reads them
 (each emulator's `biosFiles` in the manifest): the keys to `user\keys`, the
 firmware to `user\nand\system\Contents\registered`. A key file is copied
@@ -144,7 +187,18 @@ what it has.
 
 ## Checked, and not yet
 
-- RUA doesn't install add-ons yet: there is no download, extract or file-writing step.
+- Switch, tested in RetroBat 8.4.1 (RUIWORK): installed Eden v0.2.1 and
+  Ryujinx 1.4.0 from their official sites in 13 seconds, keeping RetroBat's
+  `emulators\eden\user` and `Configure Ryujinx.bat`. With stand-in key and
+  firmware files in `bios\switch`, both emulators got them in the right places
+  (Ryujinx's as `<id>.nca\00`). From EmulationStation's Switch system, RetroBat's
+  own emulatorLauncher started Eden, and Ryujinx when picked, from the installed
+  folders (both then asked for keys, as there were none; Ryujinx used
+  `saves\switch\ryujinx\portable`). Uninstall put both folders back as RetroBat
+  had them. No real keys, firmware or games were used.
+- Switch 2 uninstalled from the app: emulators, launch table, sidecar and
+  backups gone, `roms\switch2` kept. Update/Reinstall showed "Reinstall, up to
+  date" for the installed Switch 2 and Switch.
 - Tested in RetroBat 8.4.1: portable `RUA.exe` in `emulators\rua` finds RetroBat,
   writes `RUA.menu`, shows up in the RetroBat system (107 entries), and RetroBat's
   own emulatorLauncher starts it from there.
@@ -162,8 +216,8 @@ what it has.
   to import another Eden install's data; RUA now makes `user\config` at install,
   which is what that prompt checks for (not yet re-tested on a fresh install).
   No real game or keys were used.
-- Not built yet: uninstalling, the Updates page (installing again updates),
-  and real-game checks of fullscreen and the keys/firmware copy.
+- Not checked yet with real keys, firmware and games: fullscreen, and that the
+  copied keys and firmware load (Ryujinx's firmware layout is from its source).
 - Tested in RetroBat 8.4.1 with stand-in programs for Eglantine and Lichii:
   EmulationStation shows the Switch 2 system (with the theme's own Switch 2 art),
   runs `RUA.exe --launch`, and RUA starts Eglantine by default and Lichii when

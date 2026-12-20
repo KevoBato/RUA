@@ -31,6 +31,49 @@ async fn install_addon(
     .map_err(|e| e.to_string())?
 }
 
+/// Runs blocking work (network, disk) off the UI thread.
+#[cfg(feature = "tauri-app")]
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+/// Whether each emulator of an add-on has a newer release than installed.
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+async fn check_updates(retrobat_root: String, manifest_json: String) -> Result<install::UpdateCheck, String> {
+    let manifest = commands::validate_manifest_json(manifest_json)?;
+    blocking(move || Ok(install::check_updates(&retrobat::RetroBatPaths::new(retrobat_root), &manifest))).await
+}
+
+/// Removes an installed add-on (see `install::uninstall_addon`).
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+async fn uninstall_addon(retrobat_root: String, addon_id: String, delete_data: bool) -> Result<(), String> {
+    blocking(move || {
+        install::uninstall_addon(&retrobat::RetroBatPaths::new(retrobat_root), &addon_id, delete_data)
+            .map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Copies keys and firmware from the bios folder into an installed add-on's
+/// emulators. Returns how many files changed.
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+async fn sync_bios_files(retrobat_root: String, addon_id: String) -> Result<usize, String> {
+    blocking(move || {
+        let paths = retrobat::RetroBatPaths::new(retrobat_root);
+        let state = install::read_installed(&paths);
+        let addon = state
+            .addons
+            .iter()
+            .find(|a| a.manifest.id == addon_id)
+            .ok_or_else(|| format!("{addon_id} isn't installed with RUA"))?;
+        install::sync_addon_bios(&paths, &addon.manifest).map_err(|e| e.to_string())
+    })
+    .await
+}
+
 /// Starts the RUA desktop app (`cargo tauri dev`, or the `rua` binary).
 #[cfg(feature = "tauri-app")]
 pub fn run() {
@@ -70,6 +113,9 @@ pub fn run() {
             commands::check_preflight,
             commands::installed_addons,
             install_addon,
+            check_updates,
+            uninstall_addon,
+            sync_bios_files,
         ])
         .run(tauri::generate_context!())
         .expect("error while running RetroBat Unofficial Add-ons");
