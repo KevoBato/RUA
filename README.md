@@ -6,9 +6,9 @@ RetroBat expects, and updates and uninstalls them. Add-ons so far: **Switch**
 (Eden and Ryujinx for RetroBat's own Switch system) and **Switch 2** (a system
 of its own with Eglantine and Lichii).
 
-**Download:** [RUA 0.1.0 (pre-release)](https://github.com/KevoBato/RUA/releases/tag/v0.1.0),
-`RUA-portable-0.1.0.zip`. A pre-release: tested in RetroBat 8.4.1, not yet with
-real keys, firmware and games.
+**Download:** [RUA 0.1.2 (pre-release)](https://github.com/KevoBato/RUA/releases/tag/v0.1.2),
+`RUA-portable-0.1.2.zip`. A pre-release: tested in RetroBat 8.4.1, not yet with
+real keys, firmware and games. From 0.1.2 on, RUA updates itself.
 
 ## Using RUA
 
@@ -30,7 +30,9 @@ delete `emulators\rua` and that one file.
 | Path | What it is |
 | --- | --- |
 | `schemas/manifest.schema.json` | JSON Schema (draft 2020-12) for add-on manifests, `schemaVersion: "1.0"` |
-| `manifests/` | Add-on manifests (`switch2.manifest.json`: the Switch 2 add-on, Eglantine and Lichii) |
+| `manifests/` | Add-on manifests: `switch.manifest.json` (Eden, Ryujinx) and `switch2.manifest.json` (Eglantine, Lichii) |
+| `catalog/` | The signed catalog built from them (`catalog.json`, `catalog.json.sig`) |
+| `src-tauri/examples/rua-sign.rs` | The maintainer's signing tool (key pair, catalog, release zip) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
 | `ui/` | Desktop UI (`index.html`, `style.css`, `app.js`) |
 
@@ -45,6 +47,12 @@ delete `emulators\rua` and that one file.
   install touches).
 - `launch.rs`: `RUA.exe --launch <system> <emulator> <game>`, what EmulationStation
   runs for a game in an add-on system; starts the emulator picked for it.
+- `install.rs`: installing, updating and uninstalling add-ons, update checks,
+  copying keys and firmware.
+- `catalog.rs`: the built-in and online catalogs; `trust.rs`: checking
+  signatures against RUA's key; `selfupdate.rs`: RUA updating itself.
+- `running.rs`: what's open from the RetroBat folder, and asking
+  EmulationStation to reload.
 - `verifier.rs`: SHA-256 comparison, RAM/VRAM pre-flight, BIOS hint presence checks.
 - `rollback.rs`: backup and rollback plans under `user/rua/backups/<id>/<timestamp>/`.
 - `commands.rs`: the functions the UI will call (Tauri commands with the
@@ -107,6 +115,45 @@ EmulationStation quotes it itself. RUA rather than a `.bat`: in RetroBat 8.4.1 a
 command that starts with a quoted `.bat` and has more quoted arguments loses its
 outer quotes and never runs. A failed launch is written to
 `user\rua\launch\last-error.log`.
+
+## Updates, the catalog and the signing key
+
+RUA updates itself and its add-on list from this repo, and only trusts what's
+signed with the project's Ed25519 key. The public half is built into RUA
+(`src-tauri/rua-public-key.txt`); the private half stays on the maintainer's PC
+(`%USERPROFILE%\.rua-signing\rua-signing.key`) and is never committed. Losing it
+means a new key and a RUA that has to be replaced by hand once, so keep a backup
+of it somewhere safe and offline.
+
+- **The catalog** is `catalog/catalog.json`, built from `manifests/*.json` and
+  signed (`catalog.json.sig`). RUA ships with it and fetches the newest one from
+  the repo's main branch when it starts. It uses one only if the signature
+  matches and its sequence number isn't lower than one it has seen; the last
+  good one is kept in `user\rua\catalog` for offline use. After changing a
+  manifest:
+
+  ```
+  cd src-tauri
+  cargo run --example rua-sign -- catalog %USERPROFILE%\.rua-signing\rua-signing.key
+  ```
+
+  then commit both files and push: everyone's RUA picks it up on its next start.
+  A test fails if a manifest changed and the catalog wasn't rebuilt.
+- **RUA's own updates**: `npm run portable` signs the zip when the key is on the
+  PC (`RUA-portable-<version>.zip.sig`). Publish both files in a GitHub release
+  tagged `v<version>`. RUA offers **Update RUA** when it finds a newer release
+  with a signed zip; it downloads it, checks GitHub's SHA-256 and the signature,
+  swaps `RUA.exe` (the running one becomes `RUA.exe.old`, removed when the new
+  one starts) and restarts.
+
+## RetroBat open or closed
+
+RUA works with RetroBat open. It won't install or uninstall an add-on while one
+of its emulators is running (it says which one to close). After adding or
+removing a system of its own (Switch 2), it asks a running EmulationStation to
+reload through ES's local API (`http://127.0.0.1:1234/reloadgames`), so the
+system shows or goes away without restarting RetroBat. Add-ons for RetroBat's
+own systems (Switch) need nothing reloaded.
 
 ## The add-ons
 
@@ -201,6 +248,14 @@ what it has.
   folders (both then asked for keys, as there were none; Ryujinx used
   `saves\switch\ryujinx\portable`). Uninstall put both folders back as RetroBat
   had them. No real keys, firmware or games were used.
+- 0.1.2, tested in RUIWORK: a 0.1.0 build with the updater found 0.1.2 on
+  GitHub, downloaded and checked it, swapped itself and restarted as 0.1.2
+  (`RUA.exe` matches the release build; `RUA.exe.old` was removed). The online
+  catalog was fetched and checked. Reinstalling Switch was refused while
+  `eden.exe` was open. With RetroBat open, installing Switch 2 made its system
+  appear in EmulationStation and uninstalling it made it go, without restarting
+  RetroBat. (The first try, 0.1.1, couldn't update to itself: Windows
+  PowerShell's `Compress-Archive` had written its zip with backslash paths.)
 - Switch 2 uninstalled from the app: emulators, launch table, sidecar and
   backups gone, `roms\switch2` kept. Update/Reinstall showed "Reinstall, up to
   date" for the installed Switch 2 and Switch.

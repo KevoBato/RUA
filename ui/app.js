@@ -103,6 +103,8 @@ async function loadCatalog() {
 }
 
 async function checkAppUpdate() {
+  // A new check starts over: an earlier failed update's message goes
+  if (state.appJob?.error) state.appJob = null;
   state.appUpdate = "checking";
   drawAppUpdate();
   try {
