@@ -59,6 +59,445 @@
             "to": "user/nand/system/Contents/registered",
             "mirror": true
           }
+        ],
+        "settings": [
+          {
+            "id": "eglantine_resolution",
+            "name": "INTERNAL RESOLUTION",
+            "group": "GENERAL SETTINGS",
+            "description": "Improve the resolution at the cost of increased performance requirements.",
+            "choices": [
+              {
+                "name": "0.25x (180p/270p)",
+                "value": "0"
+              },
+              {
+                "name": "0.5x (360p/540p)",
+                "value": "1"
+              },
+              {
+                "name": "0.75x (540p/810p)",
+                "value": "2"
+              },
+              {
+                "name": "1x (720p/1080p)",
+                "value": "3"
+              },
+              {
+                "name": "1.25x (900p/1350p)",
+                "value": "4"
+              },
+              {
+                "name": "1.5x (1080p/1620p)",
+                "value": "5"
+              },
+              {
+                "name": "2x (1440p/2160p)",
+                "value": "6"
+              },
+              {
+                "name": "3x (2160p/3240p)",
+                "value": "7"
+              },
+              {
+                "name": "4x (2880p/4320p)",
+                "value": "8"
+              },
+              {
+                "name": "5x (3600p/5400p)",
+                "value": "9"
+              },
+              {
+                "name": "6x (4320p/6480p)",
+                "value": "10"
+              },
+              {
+                "name": "7x (5040p/7560p)",
+                "value": "11"
+              },
+              {
+                "name": "8x (5760p/8640p)",
+                "value": "12"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "resolution_setup"
+            }
+          },
+          {
+            "id": "eglantine_aspect_ratio",
+            "name": "GAME ASPECT RATIO",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "DEFAULT",
+                "value": "0"
+              },
+              {
+                "name": "FORCE 4/3",
+                "value": "1"
+              },
+              {
+                "name": "FORCE 21/9",
+                "value": "2"
+              },
+              {
+                "name": "FORCE 16/10",
+                "value": "3"
+              },
+              {
+                "name": "STRETCH",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "aspect_ratio"
+            }
+          },
+          {
+            "id": "eglantine_vsync",
+            "name": "VERTICAL SYNC",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "FIFO (Vsync ON)",
+                "value": "2"
+              },
+              {
+                "name": "NO",
+                "value": "0"
+              },
+              {
+                "name": "YES (MAILBOX) - Vulkan only",
+                "value": "1"
+              },
+              {
+                "name": "FIFO RELAX - vulkan only",
+                "value": "3"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "use_vsync"
+            }
+          },
+          {
+            "id": "eglantine_docked",
+            "name": "CONSOLE MODE",
+            "group": "GENERAL SETTINGS",
+            "description": "Docked runs games as on a TV; handheld at the portable resolution, which can be faster on weaker PCs.",
+            "choices": [
+              {
+                "name": "Docked",
+                "value": "1"
+              },
+              {
+                "name": "Handheld",
+                "value": "0"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "use_docked_mode"
+            }
+          },
+          {
+            "id": "eglantine_async_shaders",
+            "name": "ASYNCHRONOUS SHADERS",
+            "group": "ADVANCED SETTINGS",
+            "description": "Build shaders in the background: less stutter, with brief graphical glitches.",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "use_asynchronous_shaders"
+            }
+          },
+          {
+            "id": "eglantine_backend",
+            "name": "VIDEO",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "DRIVERS",
+            "choices": [
+              {
+                "name": "OPENGL GLSL",
+                "value": "0"
+              },
+              {
+                "name": "VULKAN",
+                "value": "1"
+              },
+              {
+                "name": "OPENGL GLASM (NVIDIA)",
+                "value": "3"
+              },
+              {
+                "name": "OPENGL SPIR-V (AMD)",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "backend"
+            }
+          },
+          {
+            "id": "eglantine_anti_aliasing",
+            "name": "ANTI-ALIASING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Anti-aliasing method and level.",
+            "choices": [
+              {
+                "name": "NONE",
+                "value": "0"
+              },
+              {
+                "name": "FXAA",
+                "value": "1"
+              },
+              {
+                "name": "SMAA",
+                "value": "2"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "anti_aliasing"
+            }
+          },
+          {
+            "id": "eglantine_scaling_filter",
+            "name": "SCALING FILTER",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Set scaling filter for rendered content.",
+            "choices": [
+              {
+                "name": "Nearest Neighbor",
+                "value": "0"
+              },
+              {
+                "name": "Bilinear",
+                "value": "1"
+              },
+              {
+                "name": "Bicubic",
+                "value": "2"
+              },
+              {
+                "name": "Gaussian",
+                "value": "3"
+              },
+              {
+                "name": "Lanczos",
+                "value": "4"
+              },
+              {
+                "name": "ScaleForce",
+                "value": "5"
+              },
+              {
+                "name": "AMD's FidelityFX Super Resolution",
+                "value": "6"
+              },
+              {
+                "name": "Area",
+                "value": "7"
+              },
+              {
+                "name": "MMPX",
+                "value": "12"
+              },
+              {
+                "name": "Zero-Tangent",
+                "value": "8"
+              },
+              {
+                "name": "B-Spline",
+                "value": "9"
+              },
+              {
+                "name": "Mitchell",
+                "value": "10"
+              },
+              {
+                "name": "Spline-1",
+                "value": "11"
+              },
+              {
+                "name": "Snapdragon Game Super Resolution",
+                "value": "13"
+              },
+              {
+                "name": "Snapdragon Game Super Resolution EdgeDir",
+                "value": "14"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "scaling_filter"
+            }
+          },
+          {
+            "id": "eglantine_gpu_accuracy",
+            "name": "GPU ACCURACY",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "description": "Default is 'HIGH', set to 'NORMAL' to increase performance at the cost of accuracy.",
+            "choices": [
+              {
+                "name": "HIGH",
+                "value": "1"
+              },
+              {
+                "name": "NORMAL",
+                "value": "0"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "gpu_accuracy"
+            }
+          },
+          {
+            "id": "eglantine_anisotropy",
+            "name": "ANISOTROPIC FILTERING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Enhance the quality of textures on surface.",
+            "choices": [
+              {
+                "name": "DEFAULT",
+                "value": "1"
+              },
+              {
+                "name": "2x",
+                "value": "2"
+              },
+              {
+                "name": "4x",
+                "value": "3"
+              },
+              {
+                "name": "8x",
+                "value": "4"
+              },
+              {
+                "name": "16x",
+                "value": "5"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "max_anisotropy"
+            }
+          },
+          {
+            "id": "eglantine_language",
+            "name": "LANGUAGE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "American English",
+                "value": "1"
+              },
+              {
+                "name": "日本語 (Japanese)",
+                "value": "0"
+              },
+              {
+                "name": "Français",
+                "value": "2"
+              },
+              {
+                "name": "Español",
+                "value": "5"
+              },
+              {
+                "name": "Deutsch",
+                "value": "3"
+              },
+              {
+                "name": "Italiano",
+                "value": "4"
+              },
+              {
+                "name": "Nederlands",
+                "value": "8"
+              },
+              {
+                "name": "Português",
+                "value": "9"
+              },
+              {
+                "name": "Русский (Russian)",
+                "value": "10"
+              },
+              {
+                "name": "한국어 (Korean)",
+                "value": "7"
+              },
+              {
+                "name": "Chinese",
+                "value": "6"
+              },
+              {
+                "name": "Taiwanese",
+                "value": "11"
+              },
+              {
+                "name": "British",
+                "value": "12"
+              },
+              {
+                "name": "French (Canadian)",
+                "value": "13"
+              },
+              {
+                "name": "Spanish (Latin America)",
+                "value": "14"
+              },
+              {
+                "name": "简化字 (Chinese - simplified)",
+                "value": "15"
+              },
+              {
+                "name": "簡化字 (Chinese - traditional)",
+                "value": "16"
+              },
+              {
+                "name": "Português (Brazil)",
+                "value": "17"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "language_index"
+            }
+          }
         ]
       },
       {
@@ -98,6 +537,445 @@
             ],
             "to": "user/nand/system/Contents/registered",
             "mirror": true
+          }
+        ],
+        "settings": [
+          {
+            "id": "lichii_resolution",
+            "name": "INTERNAL RESOLUTION",
+            "group": "GENERAL SETTINGS",
+            "description": "Improve the resolution at the cost of increased performance requirements.",
+            "choices": [
+              {
+                "name": "0.25x (180p/270p)",
+                "value": "0"
+              },
+              {
+                "name": "0.5x (360p/540p)",
+                "value": "1"
+              },
+              {
+                "name": "0.75x (540p/810p)",
+                "value": "2"
+              },
+              {
+                "name": "1x (720p/1080p)",
+                "value": "3"
+              },
+              {
+                "name": "1.25x (900p/1350p)",
+                "value": "4"
+              },
+              {
+                "name": "1.5x (1080p/1620p)",
+                "value": "5"
+              },
+              {
+                "name": "2x (1440p/2160p)",
+                "value": "6"
+              },
+              {
+                "name": "3x (2160p/3240p)",
+                "value": "7"
+              },
+              {
+                "name": "4x (2880p/4320p)",
+                "value": "8"
+              },
+              {
+                "name": "5x (3600p/5400p)",
+                "value": "9"
+              },
+              {
+                "name": "6x (4320p/6480p)",
+                "value": "10"
+              },
+              {
+                "name": "7x (5040p/7560p)",
+                "value": "11"
+              },
+              {
+                "name": "8x (5760p/8640p)",
+                "value": "12"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "resolution_setup"
+            }
+          },
+          {
+            "id": "lichii_aspect_ratio",
+            "name": "GAME ASPECT RATIO",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "DEFAULT",
+                "value": "0"
+              },
+              {
+                "name": "FORCE 4/3",
+                "value": "1"
+              },
+              {
+                "name": "FORCE 21/9",
+                "value": "2"
+              },
+              {
+                "name": "FORCE 16/10",
+                "value": "3"
+              },
+              {
+                "name": "STRETCH",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "aspect_ratio"
+            }
+          },
+          {
+            "id": "lichii_vsync",
+            "name": "VERTICAL SYNC",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "FIFO (Vsync ON)",
+                "value": "2"
+              },
+              {
+                "name": "NO",
+                "value": "0"
+              },
+              {
+                "name": "YES (MAILBOX) - Vulkan only",
+                "value": "1"
+              },
+              {
+                "name": "FIFO RELAX - vulkan only",
+                "value": "3"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "use_vsync"
+            }
+          },
+          {
+            "id": "lichii_docked",
+            "name": "CONSOLE MODE",
+            "group": "GENERAL SETTINGS",
+            "description": "Docked runs games as on a TV; handheld at the portable resolution, which can be faster on weaker PCs.",
+            "choices": [
+              {
+                "name": "Docked",
+                "value": "1"
+              },
+              {
+                "name": "Handheld",
+                "value": "0"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "use_docked_mode"
+            }
+          },
+          {
+            "id": "lichii_async_shaders",
+            "name": "ASYNCHRONOUS SHADERS",
+            "group": "ADVANCED SETTINGS",
+            "description": "Build shaders in the background: less stutter, with brief graphical glitches.",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "use_asynchronous_shaders"
+            }
+          },
+          {
+            "id": "lichii_backend",
+            "name": "VIDEO",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "DRIVERS",
+            "choices": [
+              {
+                "name": "OPENGL GLSL",
+                "value": "0"
+              },
+              {
+                "name": "VULKAN",
+                "value": "1"
+              },
+              {
+                "name": "OPENGL GLASM (NVIDIA)",
+                "value": "3"
+              },
+              {
+                "name": "OPENGL SPIR-V (AMD)",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "backend"
+            }
+          },
+          {
+            "id": "lichii_anti_aliasing",
+            "name": "ANTI-ALIASING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Anti-aliasing method and level.",
+            "choices": [
+              {
+                "name": "NONE",
+                "value": "0"
+              },
+              {
+                "name": "FXAA",
+                "value": "1"
+              },
+              {
+                "name": "SMAA",
+                "value": "2"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "anti_aliasing"
+            }
+          },
+          {
+            "id": "lichii_scaling_filter",
+            "name": "SCALING FILTER",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Set scaling filter for rendered content.",
+            "choices": [
+              {
+                "name": "Nearest Neighbor",
+                "value": "0"
+              },
+              {
+                "name": "Bilinear",
+                "value": "1"
+              },
+              {
+                "name": "Bicubic",
+                "value": "2"
+              },
+              {
+                "name": "Gaussian",
+                "value": "3"
+              },
+              {
+                "name": "Lanczos",
+                "value": "4"
+              },
+              {
+                "name": "ScaleForce",
+                "value": "5"
+              },
+              {
+                "name": "AMD's FidelityFX Super Resolution",
+                "value": "6"
+              },
+              {
+                "name": "Area",
+                "value": "7"
+              },
+              {
+                "name": "MMPX",
+                "value": "12"
+              },
+              {
+                "name": "Zero-Tangent",
+                "value": "8"
+              },
+              {
+                "name": "B-Spline",
+                "value": "9"
+              },
+              {
+                "name": "Mitchell",
+                "value": "10"
+              },
+              {
+                "name": "Spline-1",
+                "value": "11"
+              },
+              {
+                "name": "Snapdragon Game Super Resolution",
+                "value": "13"
+              },
+              {
+                "name": "Snapdragon Game Super Resolution EdgeDir",
+                "value": "14"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "scaling_filter"
+            }
+          },
+          {
+            "id": "lichii_gpu_accuracy",
+            "name": "GPU ACCURACY",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "description": "Default is 'HIGH', set to 'NORMAL' to increase performance at the cost of accuracy.",
+            "choices": [
+              {
+                "name": "HIGH",
+                "value": "1"
+              },
+              {
+                "name": "NORMAL",
+                "value": "0"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "gpu_accuracy"
+            }
+          },
+          {
+            "id": "lichii_anisotropy",
+            "name": "ANISOTROPIC FILTERING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Enhance the quality of textures on surface.",
+            "choices": [
+              {
+                "name": "DEFAULT",
+                "value": "1"
+              },
+              {
+                "name": "2x",
+                "value": "2"
+              },
+              {
+                "name": "4x",
+                "value": "3"
+              },
+              {
+                "name": "8x",
+                "value": "4"
+              },
+              {
+                "name": "16x",
+                "value": "5"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "max_anisotropy"
+            }
+          },
+          {
+            "id": "lichii_language",
+            "name": "LANGUAGE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "American English",
+                "value": "1"
+              },
+              {
+                "name": "日本語 (Japanese)",
+                "value": "0"
+              },
+              {
+                "name": "Français",
+                "value": "2"
+              },
+              {
+                "name": "Español",
+                "value": "5"
+              },
+              {
+                "name": "Deutsch",
+                "value": "3"
+              },
+              {
+                "name": "Italiano",
+                "value": "4"
+              },
+              {
+                "name": "Nederlands",
+                "value": "8"
+              },
+              {
+                "name": "Português",
+                "value": "9"
+              },
+              {
+                "name": "Русский (Russian)",
+                "value": "10"
+              },
+              {
+                "name": "한국어 (Korean)",
+                "value": "7"
+              },
+              {
+                "name": "Chinese",
+                "value": "6"
+              },
+              {
+                "name": "Taiwanese",
+                "value": "11"
+              },
+              {
+                "name": "British",
+                "value": "12"
+              },
+              {
+                "name": "French (Canadian)",
+                "value": "13"
+              },
+              {
+                "name": "Spanish (Latin America)",
+                "value": "14"
+              },
+              {
+                "name": "简化字 (Chinese - simplified)",
+                "value": "15"
+              },
+              {
+                "name": "簡化字 (Chinese - traditional)",
+                "value": "16"
+              },
+              {
+                "name": "Português (Brazil)",
+                "value": "17"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "language_index"
+            }
           }
         ]
       }

@@ -322,6 +322,104 @@
                   "pattern": "^[A-Za-z0-9._ -]+$"
                 },
                 "description": "Top-level files or folders in emulatorDir that aren't the emulator's own (RetroBat's Configure Ryujinx.bat) and stay through updates and uninstalls."
+              },
+              "settings": {
+                "type": "array",
+                "maxItems": 48,
+                "description": "The emulator's options in EmulationStation, for systems of RUA's own: written to es_features_rua.cfg and applied by RUA before each game.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name",
+                    "choices"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9_-]*_[a-z0-9_]+$",
+                      "maxLength": 64,
+                      "description": "<emulator id>_<name>: what ES saves the choice as."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "group": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "submenu": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 40,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name",
+                          "value"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "value": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+                          },
+                          "args": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "ini": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "file",
+                        "section",
+                        "key"
+                      ],
+                      "description": "A key in a settings file in the emulator's folder; the choice's value is written to it.",
+                      "properties": {
+                        "file": {
+                          "type": "string"
+                        },
+                        "section": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
+                        },
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }

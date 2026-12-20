@@ -166,6 +166,7 @@ pub fn generate_launch_table(manifest: &AddonManifest) -> Result<String, Generat
                 data_dir: e.data_dir.clone(),
                 data_subdirs: e.data_subdirs.clone(),
                 bios_files: e.bios_files.clone(),
+                settings: e.settings.clone(),
             })
             .collect(),
     };
@@ -330,6 +331,7 @@ mod tests {
             data_dir: Some("user".into()),
             data_subdirs: vec!["config".into()],
             keep: Vec::new(),
+            settings: Vec::new(),
             bios_files: vec![crate::manifest::BiosFiles {
                 from: "bios/switch2".into(),
                 files: vec!["prod.keys".into()],

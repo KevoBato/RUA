@@ -133,6 +133,10 @@ pub struct EmulatorSpec {
     /// before every game, such as keys and firmware.
     #[serde(default)]
     pub bios_files: Vec<BiosFiles>,
+    /// Its options in EmulationStation, for systems of RUA's own (see
+    /// `settings.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<crate::settings::EmulatorSetting>,
 }
 
 /// One set of files kept in RetroBat's `bios` folder and copied into an
@@ -356,6 +360,7 @@ impl EmulatorSpec {
         for b in &self.bios_files {
             b.validate()?;
         }
+        crate::settings::validate(&self.id, &self.settings)?;
         Ok(())
     }
 }

@@ -36,6 +36,614 @@
           "_SaveData",
           "_Trophies",
           "_DownloadData"
+        ],
+        "settings": [
+          {
+            "id": "kytyps5_resolution",
+            "name": "RESOLUTION",
+            "group": "GENERAL SETTINGS",
+            "description": "The resolution the console renders at.",
+            "choices": [
+              {
+                "name": "1280x720 (720p)",
+                "value": "1280x720",
+                "args": [
+                  "--screen-width",
+                  "1280",
+                  "--screen-height",
+                  "720"
+                ]
+              },
+              {
+                "name": "1920x1080 (1080p)",
+                "value": "1920x1080",
+                "args": [
+                  "--screen-width",
+                  "1920",
+                  "--screen-height",
+                  "1080"
+                ]
+              },
+              {
+                "name": "2560x1440 (1440p)",
+                "value": "2560x1440",
+                "args": [
+                  "--screen-width",
+                  "2560",
+                  "--screen-height",
+                  "1440"
+                ]
+              },
+              {
+                "name": "3840x2160 (4K)",
+                "value": "3840x2160",
+                "args": [
+                  "--screen-width",
+                  "3840",
+                  "--screen-height",
+                  "2160"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_present_mode",
+            "name": "PRESENT MODE (VSYNC)",
+            "group": "GENERAL SETTINGS",
+            "description": "Fifo: vsync, no tearing. Mailbox: no tearing, less lag. Immediate: no vsync, may tear.",
+            "choices": [
+              {
+                "name": "Fifo (vsync)",
+                "value": "Fifo",
+                "args": [
+                  "--present-mode",
+                  "Fifo"
+                ]
+              },
+              {
+                "name": "Mailbox",
+                "value": "Mailbox",
+                "args": [
+                  "--present-mode",
+                  "Mailbox"
+                ]
+              },
+              {
+                "name": "Immediate (no vsync)",
+                "value": "Immediate",
+                "args": [
+                  "--present-mode",
+                  "Immediate"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_stretch",
+            "name": "STRETCH TO THE SCREEN",
+            "group": "GENERAL SETTINGS",
+            "description": "Fill the screen instead of keeping the picture's shape.",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--stretch"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_hdr",
+            "name": "HDR",
+            "group": "GENERAL SETTINGS",
+            "description": "HDR output, for HDR screens.",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--hdr"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_vblank",
+            "name": "REFRESH RATE (VBLANK)",
+            "group": "GENERAL SETTINGS",
+            "description": "The console's vblank frequency, in Hz.",
+            "choices": [
+              {
+                "name": "30 Hz",
+                "value": "30",
+                "args": [
+                  "--vblank-frequency",
+                  "30"
+                ]
+              },
+              {
+                "name": "60 Hz",
+                "value": "60",
+                "args": [
+                  "--vblank-frequency",
+                  "60"
+                ]
+              },
+              {
+                "name": "90 Hz",
+                "value": "90",
+                "args": [
+                  "--vblank-frequency",
+                  "90"
+                ]
+              },
+              {
+                "name": "120 Hz",
+                "value": "120",
+                "args": [
+                  "--vblank-frequency",
+                  "120"
+                ]
+              },
+              {
+                "name": "144 Hz",
+                "value": "144",
+                "args": [
+                  "--vblank-frequency",
+                  "144"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_perf_overlay",
+            "name": "PERFORMANCE OVERLAY",
+            "group": "GENERAL SETTINGS",
+            "description": "Show frame rate and timings on the screen (F2 toggles it).",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--perf-overlay"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_pro",
+            "name": "PS5 PRO MODE",
+            "group": "ADVANCED SETTINGS",
+            "description": "Tell supported games the console is a PS5 Pro (experimental).",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--trinity"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_shader_cache",
+            "name": "SHADER CACHE",
+            "group": "ADVANCED SETTINGS",
+            "description": "Keep compiled shaders, so games stutter less the next time.",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--shader-cache"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_trophy",
+            "name": "TROPHY NOTIFICATIONS",
+            "group": "ADVANCED SETTINGS",
+            "description": "Show a notification when a trophy is earned.",
+            "choices": [
+              {
+                "name": "On",
+                "value": "1"
+              },
+              {
+                "name": "Off",
+                "value": "0",
+                "args": [
+                  "--no-trophy-notifications"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_skip_notice",
+            "name": "SKIP NOTICE SCREEN",
+            "group": "ADVANCED SETTINGS",
+            "description": "Skip startup logos and notices in supported games.",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--skip-notice-screen"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_language",
+            "name": "CONSOLE LANGUAGE",
+            "group": "ADVANCED SETTINGS",
+            "description": "The console's system language, which games use for their own.",
+            "choices": [
+              {
+                "name": "Japanese",
+                "value": "0",
+                "args": [
+                  "--console-language",
+                  "0"
+                ]
+              },
+              {
+                "name": "English (US)",
+                "value": "1",
+                "args": [
+                  "--console-language",
+                  "1"
+                ]
+              },
+              {
+                "name": "French",
+                "value": "2",
+                "args": [
+                  "--console-language",
+                  "2"
+                ]
+              },
+              {
+                "name": "Spanish",
+                "value": "3",
+                "args": [
+                  "--console-language",
+                  "3"
+                ]
+              },
+              {
+                "name": "German",
+                "value": "4",
+                "args": [
+                  "--console-language",
+                  "4"
+                ]
+              },
+              {
+                "name": "Italian",
+                "value": "5",
+                "args": [
+                  "--console-language",
+                  "5"
+                ]
+              },
+              {
+                "name": "Dutch",
+                "value": "6",
+                "args": [
+                  "--console-language",
+                  "6"
+                ]
+              },
+              {
+                "name": "Portuguese (Portugal)",
+                "value": "7",
+                "args": [
+                  "--console-language",
+                  "7"
+                ]
+              },
+              {
+                "name": "Russian",
+                "value": "8",
+                "args": [
+                  "--console-language",
+                  "8"
+                ]
+              },
+              {
+                "name": "Korean",
+                "value": "9",
+                "args": [
+                  "--console-language",
+                  "9"
+                ]
+              },
+              {
+                "name": "Chinese (Traditional)",
+                "value": "10",
+                "args": [
+                  "--console-language",
+                  "10"
+                ]
+              },
+              {
+                "name": "Chinese (Simplified)",
+                "value": "11",
+                "args": [
+                  "--console-language",
+                  "11"
+                ]
+              },
+              {
+                "name": "Finnish",
+                "value": "12",
+                "args": [
+                  "--console-language",
+                  "12"
+                ]
+              },
+              {
+                "name": "Swedish",
+                "value": "13",
+                "args": [
+                  "--console-language",
+                  "13"
+                ]
+              },
+              {
+                "name": "Danish",
+                "value": "14",
+                "args": [
+                  "--console-language",
+                  "14"
+                ]
+              },
+              {
+                "name": "Norwegian",
+                "value": "15",
+                "args": [
+                  "--console-language",
+                  "15"
+                ]
+              },
+              {
+                "name": "Polish",
+                "value": "16",
+                "args": [
+                  "--console-language",
+                  "16"
+                ]
+              },
+              {
+                "name": "Portuguese (Brazil)",
+                "value": "17",
+                "args": [
+                  "--console-language",
+                  "17"
+                ]
+              },
+              {
+                "name": "English (UK)",
+                "value": "18",
+                "args": [
+                  "--console-language",
+                  "18"
+                ]
+              },
+              {
+                "name": "Turkish",
+                "value": "19",
+                "args": [
+                  "--console-language",
+                  "19"
+                ]
+              },
+              {
+                "name": "Spanish (Latin America)",
+                "value": "20",
+                "args": [
+                  "--console-language",
+                  "20"
+                ]
+              },
+              {
+                "name": "Arabic",
+                "value": "21",
+                "args": [
+                  "--console-language",
+                  "21"
+                ]
+              },
+              {
+                "name": "French (Canada)",
+                "value": "22",
+                "args": [
+                  "--console-language",
+                  "22"
+                ]
+              },
+              {
+                "name": "Czech",
+                "value": "23",
+                "args": [
+                  "--console-language",
+                  "23"
+                ]
+              },
+              {
+                "name": "Hungarian",
+                "value": "24",
+                "args": [
+                  "--console-language",
+                  "24"
+                ]
+              },
+              {
+                "name": "Greek",
+                "value": "25",
+                "args": [
+                  "--console-language",
+                  "25"
+                ]
+              },
+              {
+                "name": "Romanian",
+                "value": "26",
+                "args": [
+                  "--console-language",
+                  "26"
+                ]
+              },
+              {
+                "name": "Thai",
+                "value": "27",
+                "args": [
+                  "--console-language",
+                  "27"
+                ]
+              },
+              {
+                "name": "Vietnamese",
+                "value": "28",
+                "args": [
+                  "--console-language",
+                  "28"
+                ]
+              },
+              {
+                "name": "Indonesian",
+                "value": "29",
+                "args": [
+                  "--console-language",
+                  "29"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_audio_output",
+            "name": "AUDIO OUTPUT",
+            "group": "ADVANCED SETTINGS",
+            "description": "What games are told the sound goes to.",
+            "choices": [
+              {
+                "name": "TV",
+                "value": "TV",
+                "args": [
+                  "--audio-output",
+                  "TV"
+                ]
+              },
+              {
+                "name": "AV receiver (7.1)",
+                "value": "AVReceiver",
+                "args": [
+                  "--audio-output",
+                  "AVReceiver"
+                ]
+              },
+              {
+                "name": "Soundbar (5.1)",
+                "value": "SoundBar",
+                "args": [
+                  "--audio-output",
+                  "SoundBar"
+                ]
+              },
+              {
+                "name": "Headphones",
+                "value": "Headphones",
+                "args": [
+                  "--audio-output",
+                  "Headphones"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_amd_cpu",
+            "name": "AMD CPU PATCHES",
+            "group": "ADVANCED SETTINGS",
+            "description": "Turn on with an AMD processor: patches instructions games use that AMD CPUs lack.",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--amd-cpu"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_emulate_psn",
+            "name": "EMULATE PSN SIGN-IN",
+            "group": "ADVANCED SETTINGS",
+            "description": "Pretend to be signed in to PSN, for games that won't start otherwise.",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--emulate-psn"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "kytyps5_hide_cursor",
+            "name": "HIDE THE MOUSE CURSOR",
+            "group": "ADVANCED SETTINGS",
+            "description": "Hide the cursor after 2 seconds without moving.",
+            "choices": [
+              {
+                "name": "Off",
+                "value": "0"
+              },
+              {
+                "name": "On",
+                "value": "1",
+                "args": [
+                  "--hide-cursor"
+                ]
+              }
+            ]
+          }
         ]
       }
     ]

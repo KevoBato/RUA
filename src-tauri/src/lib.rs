@@ -10,6 +10,7 @@ pub mod portable;
 pub mod retrobat;
 pub mod rollback;
 pub mod running;
+pub mod settings;
 pub mod selfupdate;
 pub mod trust;
 pub mod verifier;

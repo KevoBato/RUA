@@ -757,6 +757,8 @@ function emulatorsPanel(m) {
           ["Program", e.executable],
           ["Saves & settings", e.dataDir ? `${e.emulatorDir}/${e.dataDir}` : builtin(m) ? "Where RetroBat keeps them" : "The emulator's own"],
           ["Download", sourceText(e.source)],
+          ["Options in RetroBat", builtin(m) ? "RetroBat's own"
+            : e.settings?.length ? `${e.settings.length}, per system or per game` : "None"],
         ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))))));
 }
 

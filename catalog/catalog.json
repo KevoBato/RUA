@@ -28,6 +28,614 @@
               "_DownloadData"
             ],
             "name": "KytyPS5",
+            "settings": [
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--screen-width",
+                      "1280",
+                      "--screen-height",
+                      "720"
+                    ],
+                    "name": "1280x720 (720p)",
+                    "value": "1280x720"
+                  },
+                  {
+                    "args": [
+                      "--screen-width",
+                      "1920",
+                      "--screen-height",
+                      "1080"
+                    ],
+                    "name": "1920x1080 (1080p)",
+                    "value": "1920x1080"
+                  },
+                  {
+                    "args": [
+                      "--screen-width",
+                      "2560",
+                      "--screen-height",
+                      "1440"
+                    ],
+                    "name": "2560x1440 (1440p)",
+                    "value": "2560x1440"
+                  },
+                  {
+                    "args": [
+                      "--screen-width",
+                      "3840",
+                      "--screen-height",
+                      "2160"
+                    ],
+                    "name": "3840x2160 (4K)",
+                    "value": "3840x2160"
+                  }
+                ],
+                "description": "The resolution the console renders at.",
+                "group": "GENERAL SETTINGS",
+                "id": "kytyps5_resolution",
+                "name": "RESOLUTION"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--present-mode",
+                      "Fifo"
+                    ],
+                    "name": "Fifo (vsync)",
+                    "value": "Fifo"
+                  },
+                  {
+                    "args": [
+                      "--present-mode",
+                      "Mailbox"
+                    ],
+                    "name": "Mailbox",
+                    "value": "Mailbox"
+                  },
+                  {
+                    "args": [
+                      "--present-mode",
+                      "Immediate"
+                    ],
+                    "name": "Immediate (no vsync)",
+                    "value": "Immediate"
+                  }
+                ],
+                "description": "Fifo: vsync, no tearing. Mailbox: no tearing, less lag. Immediate: no vsync, may tear.",
+                "group": "GENERAL SETTINGS",
+                "id": "kytyps5_present_mode",
+                "name": "PRESENT MODE (VSYNC)"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--stretch"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Fill the screen instead of keeping the picture's shape.",
+                "group": "GENERAL SETTINGS",
+                "id": "kytyps5_stretch",
+                "name": "STRETCH TO THE SCREEN"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--hdr"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "HDR output, for HDR screens.",
+                "group": "GENERAL SETTINGS",
+                "id": "kytyps5_hdr",
+                "name": "HDR"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--vblank-frequency",
+                      "30"
+                    ],
+                    "name": "30 Hz",
+                    "value": "30"
+                  },
+                  {
+                    "args": [
+                      "--vblank-frequency",
+                      "60"
+                    ],
+                    "name": "60 Hz",
+                    "value": "60"
+                  },
+                  {
+                    "args": [
+                      "--vblank-frequency",
+                      "90"
+                    ],
+                    "name": "90 Hz",
+                    "value": "90"
+                  },
+                  {
+                    "args": [
+                      "--vblank-frequency",
+                      "120"
+                    ],
+                    "name": "120 Hz",
+                    "value": "120"
+                  },
+                  {
+                    "args": [
+                      "--vblank-frequency",
+                      "144"
+                    ],
+                    "name": "144 Hz",
+                    "value": "144"
+                  }
+                ],
+                "description": "The console's vblank frequency, in Hz.",
+                "group": "GENERAL SETTINGS",
+                "id": "kytyps5_vblank",
+                "name": "REFRESH RATE (VBLANK)"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--perf-overlay"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Show frame rate and timings on the screen (F2 toggles it).",
+                "group": "GENERAL SETTINGS",
+                "id": "kytyps5_perf_overlay",
+                "name": "PERFORMANCE OVERLAY"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--trinity"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Tell supported games the console is a PS5 Pro (experimental).",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_pro",
+                "name": "PS5 PRO MODE"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--shader-cache"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Keep compiled shaders, so games stutter less the next time.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_shader_cache",
+                "name": "SHADER CACHE"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "On",
+                    "value": "1"
+                  },
+                  {
+                    "args": [
+                      "--no-trophy-notifications"
+                    ],
+                    "name": "Off",
+                    "value": "0"
+                  }
+                ],
+                "description": "Show a notification when a trophy is earned.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_trophy",
+                "name": "TROPHY NOTIFICATIONS"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--skip-notice-screen"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Skip startup logos and notices in supported games.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_skip_notice",
+                "name": "SKIP NOTICE SCREEN"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--console-language",
+                      "0"
+                    ],
+                    "name": "Japanese",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "1"
+                    ],
+                    "name": "English (US)",
+                    "value": "1"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "2"
+                    ],
+                    "name": "French",
+                    "value": "2"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "3"
+                    ],
+                    "name": "Spanish",
+                    "value": "3"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "4"
+                    ],
+                    "name": "German",
+                    "value": "4"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "5"
+                    ],
+                    "name": "Italian",
+                    "value": "5"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "6"
+                    ],
+                    "name": "Dutch",
+                    "value": "6"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "7"
+                    ],
+                    "name": "Portuguese (Portugal)",
+                    "value": "7"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "8"
+                    ],
+                    "name": "Russian",
+                    "value": "8"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "9"
+                    ],
+                    "name": "Korean",
+                    "value": "9"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "10"
+                    ],
+                    "name": "Chinese (Traditional)",
+                    "value": "10"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "11"
+                    ],
+                    "name": "Chinese (Simplified)",
+                    "value": "11"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "12"
+                    ],
+                    "name": "Finnish",
+                    "value": "12"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "13"
+                    ],
+                    "name": "Swedish",
+                    "value": "13"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "14"
+                    ],
+                    "name": "Danish",
+                    "value": "14"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "15"
+                    ],
+                    "name": "Norwegian",
+                    "value": "15"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "16"
+                    ],
+                    "name": "Polish",
+                    "value": "16"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "17"
+                    ],
+                    "name": "Portuguese (Brazil)",
+                    "value": "17"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "18"
+                    ],
+                    "name": "English (UK)",
+                    "value": "18"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "19"
+                    ],
+                    "name": "Turkish",
+                    "value": "19"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "20"
+                    ],
+                    "name": "Spanish (Latin America)",
+                    "value": "20"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "21"
+                    ],
+                    "name": "Arabic",
+                    "value": "21"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "22"
+                    ],
+                    "name": "French (Canada)",
+                    "value": "22"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "23"
+                    ],
+                    "name": "Czech",
+                    "value": "23"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "24"
+                    ],
+                    "name": "Hungarian",
+                    "value": "24"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "25"
+                    ],
+                    "name": "Greek",
+                    "value": "25"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "26"
+                    ],
+                    "name": "Romanian",
+                    "value": "26"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "27"
+                    ],
+                    "name": "Thai",
+                    "value": "27"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "28"
+                    ],
+                    "name": "Vietnamese",
+                    "value": "28"
+                  },
+                  {
+                    "args": [
+                      "--console-language",
+                      "29"
+                    ],
+                    "name": "Indonesian",
+                    "value": "29"
+                  }
+                ],
+                "description": "The console's system language, which games use for their own.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_language",
+                "name": "CONSOLE LANGUAGE"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--audio-output",
+                      "TV"
+                    ],
+                    "name": "TV",
+                    "value": "TV"
+                  },
+                  {
+                    "args": [
+                      "--audio-output",
+                      "AVReceiver"
+                    ],
+                    "name": "AV receiver (7.1)",
+                    "value": "AVReceiver"
+                  },
+                  {
+                    "args": [
+                      "--audio-output",
+                      "SoundBar"
+                    ],
+                    "name": "Soundbar (5.1)",
+                    "value": "SoundBar"
+                  },
+                  {
+                    "args": [
+                      "--audio-output",
+                      "Headphones"
+                    ],
+                    "name": "Headphones",
+                    "value": "Headphones"
+                  }
+                ],
+                "description": "What games are told the sound goes to.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_audio_output",
+                "name": "AUDIO OUTPUT"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--amd-cpu"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Turn on with an AMD processor: patches instructions games use that AMD CPUs lack.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_amd_cpu",
+                "name": "AMD CPU PATCHES"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--emulate-psn"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Pretend to be signed in to PSN, for games that won't start otherwise.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_emulate_psn",
+                "name": "EMULATE PSN SIGN-IN"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--hide-cursor"
+                    ],
+                    "name": "On",
+                    "value": "1"
+                  }
+                ],
+                "description": "Hide the cursor after 2 seconds without moving.",
+                "group": "ADVANCED SETTINGS",
+                "id": "kytyps5_hide_cursor",
+                "name": "HIDE THE MOUSE CURSOR"
+              }
+            ],
             "source": {
               "asset": "KytyPS5-*-Windows-x64.zip",
               "prerelease": false,
@@ -215,6 +823,445 @@
             "executable": "eglantine.exe",
             "id": "eglantine",
             "name": "Eglantine",
+            "settings": [
+              {
+                "choices": [
+                  {
+                    "name": "0.25x (180p/270p)",
+                    "value": "0"
+                  },
+                  {
+                    "name": "0.5x (360p/540p)",
+                    "value": "1"
+                  },
+                  {
+                    "name": "0.75x (540p/810p)",
+                    "value": "2"
+                  },
+                  {
+                    "name": "1x (720p/1080p)",
+                    "value": "3"
+                  },
+                  {
+                    "name": "1.25x (900p/1350p)",
+                    "value": "4"
+                  },
+                  {
+                    "name": "1.5x (1080p/1620p)",
+                    "value": "5"
+                  },
+                  {
+                    "name": "2x (1440p/2160p)",
+                    "value": "6"
+                  },
+                  {
+                    "name": "3x (2160p/3240p)",
+                    "value": "7"
+                  },
+                  {
+                    "name": "4x (2880p/4320p)",
+                    "value": "8"
+                  },
+                  {
+                    "name": "5x (3600p/5400p)",
+                    "value": "9"
+                  },
+                  {
+                    "name": "6x (4320p/6480p)",
+                    "value": "10"
+                  },
+                  {
+                    "name": "7x (5040p/7560p)",
+                    "value": "11"
+                  },
+                  {
+                    "name": "8x (5760p/8640p)",
+                    "value": "12"
+                  }
+                ],
+                "description": "Improve the resolution at the cost of increased performance requirements.",
+                "group": "GENERAL SETTINGS",
+                "id": "eglantine_resolution",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "resolution_setup",
+                  "section": "Renderer"
+                },
+                "name": "INTERNAL RESOLUTION"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "DEFAULT",
+                    "value": "0"
+                  },
+                  {
+                    "name": "FORCE 4/3",
+                    "value": "1"
+                  },
+                  {
+                    "name": "FORCE 21/9",
+                    "value": "2"
+                  },
+                  {
+                    "name": "FORCE 16/10",
+                    "value": "3"
+                  },
+                  {
+                    "name": "STRETCH",
+                    "value": "4"
+                  }
+                ],
+                "group": "GENERAL SETTINGS",
+                "id": "eglantine_aspect_ratio",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "aspect_ratio",
+                  "section": "Renderer"
+                },
+                "name": "GAME ASPECT RATIO"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "FIFO (Vsync ON)",
+                    "value": "2"
+                  },
+                  {
+                    "name": "NO",
+                    "value": "0"
+                  },
+                  {
+                    "name": "YES (MAILBOX) - Vulkan only",
+                    "value": "1"
+                  },
+                  {
+                    "name": "FIFO RELAX - vulkan only",
+                    "value": "3"
+                  }
+                ],
+                "group": "GENERAL SETTINGS",
+                "id": "eglantine_vsync",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "use_vsync",
+                  "section": "Renderer"
+                },
+                "name": "VERTICAL SYNC"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Docked",
+                    "value": "1"
+                  },
+                  {
+                    "name": "Handheld",
+                    "value": "0"
+                  }
+                ],
+                "description": "Docked runs games as on a TV; handheld at the portable resolution, which can be faster on weaker PCs.",
+                "group": "GENERAL SETTINGS",
+                "id": "eglantine_docked",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "use_docked_mode",
+                  "section": "System"
+                },
+                "name": "CONSOLE MODE"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "On",
+                    "value": "true"
+                  },
+                  {
+                    "name": "Off",
+                    "value": "false"
+                  }
+                ],
+                "description": "Build shaders in the background: less stutter, with brief graphical glitches.",
+                "group": "ADVANCED SETTINGS",
+                "id": "eglantine_async_shaders",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "use_asynchronous_shaders",
+                  "section": "Renderer"
+                },
+                "name": "ASYNCHRONOUS SHADERS"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "OPENGL GLSL",
+                    "value": "0"
+                  },
+                  {
+                    "name": "VULKAN",
+                    "value": "1"
+                  },
+                  {
+                    "name": "OPENGL GLASM (NVIDIA)",
+                    "value": "3"
+                  },
+                  {
+                    "name": "OPENGL SPIR-V (AMD)",
+                    "value": "4"
+                  }
+                ],
+                "group": "ADVANCED SETTINGS",
+                "id": "eglantine_backend",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "backend",
+                  "section": "Renderer"
+                },
+                "name": "VIDEO",
+                "submenu": "DRIVERS"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "NONE",
+                    "value": "0"
+                  },
+                  {
+                    "name": "FXAA",
+                    "value": "1"
+                  },
+                  {
+                    "name": "SMAA",
+                    "value": "2"
+                  }
+                ],
+                "description": "Anti-aliasing method and level.",
+                "group": "ADVANCED SETTINGS",
+                "id": "eglantine_anti_aliasing",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "anti_aliasing",
+                  "section": "Renderer"
+                },
+                "name": "ANTI-ALIASING",
+                "submenu": "VISUAL RENDERING"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Nearest Neighbor",
+                    "value": "0"
+                  },
+                  {
+                    "name": "Bilinear",
+                    "value": "1"
+                  },
+                  {
+                    "name": "Bicubic",
+                    "value": "2"
+                  },
+                  {
+                    "name": "Gaussian",
+                    "value": "3"
+                  },
+                  {
+                    "name": "Lanczos",
+                    "value": "4"
+                  },
+                  {
+                    "name": "ScaleForce",
+                    "value": "5"
+                  },
+                  {
+                    "name": "AMD's FidelityFX Super Resolution",
+                    "value": "6"
+                  },
+                  {
+                    "name": "Area",
+                    "value": "7"
+                  },
+                  {
+                    "name": "MMPX",
+                    "value": "12"
+                  },
+                  {
+                    "name": "Zero-Tangent",
+                    "value": "8"
+                  },
+                  {
+                    "name": "B-Spline",
+                    "value": "9"
+                  },
+                  {
+                    "name": "Mitchell",
+                    "value": "10"
+                  },
+                  {
+                    "name": "Spline-1",
+                    "value": "11"
+                  },
+                  {
+                    "name": "Snapdragon Game Super Resolution",
+                    "value": "13"
+                  },
+                  {
+                    "name": "Snapdragon Game Super Resolution EdgeDir",
+                    "value": "14"
+                  }
+                ],
+                "description": "Set scaling filter for rendered content.",
+                "group": "ADVANCED SETTINGS",
+                "id": "eglantine_scaling_filter",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "scaling_filter",
+                  "section": "Renderer"
+                },
+                "name": "SCALING FILTER",
+                "submenu": "VISUAL RENDERING"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "HIGH",
+                    "value": "1"
+                  },
+                  {
+                    "name": "NORMAL",
+                    "value": "0"
+                  }
+                ],
+                "description": "Default is 'HIGH', set to 'NORMAL' to increase performance at the cost of accuracy.",
+                "group": "ADVANCED SETTINGS",
+                "id": "eglantine_gpu_accuracy",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "gpu_accuracy",
+                  "section": "Renderer"
+                },
+                "name": "GPU ACCURACY",
+                "submenu": "VIDEO"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "DEFAULT",
+                    "value": "1"
+                  },
+                  {
+                    "name": "2x",
+                    "value": "2"
+                  },
+                  {
+                    "name": "4x",
+                    "value": "3"
+                  },
+                  {
+                    "name": "8x",
+                    "value": "4"
+                  },
+                  {
+                    "name": "16x",
+                    "value": "5"
+                  }
+                ],
+                "description": "Enhance the quality of textures on surface.",
+                "group": "ADVANCED SETTINGS",
+                "id": "eglantine_anisotropy",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "max_anisotropy",
+                  "section": "Renderer"
+                },
+                "name": "ANISOTROPIC FILTERING",
+                "submenu": "VISUAL RENDERING"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "American English",
+                    "value": "1"
+                  },
+                  {
+                    "name": "日本語 (Japanese)",
+                    "value": "0"
+                  },
+                  {
+                    "name": "Français",
+                    "value": "2"
+                  },
+                  {
+                    "name": "Español",
+                    "value": "5"
+                  },
+                  {
+                    "name": "Deutsch",
+                    "value": "3"
+                  },
+                  {
+                    "name": "Italiano",
+                    "value": "4"
+                  },
+                  {
+                    "name": "Nederlands",
+                    "value": "8"
+                  },
+                  {
+                    "name": "Português",
+                    "value": "9"
+                  },
+                  {
+                    "name": "Русский (Russian)",
+                    "value": "10"
+                  },
+                  {
+                    "name": "한국어 (Korean)",
+                    "value": "7"
+                  },
+                  {
+                    "name": "Chinese",
+                    "value": "6"
+                  },
+                  {
+                    "name": "Taiwanese",
+                    "value": "11"
+                  },
+                  {
+                    "name": "British",
+                    "value": "12"
+                  },
+                  {
+                    "name": "French (Canadian)",
+                    "value": "13"
+                  },
+                  {
+                    "name": "Spanish (Latin America)",
+                    "value": "14"
+                  },
+                  {
+                    "name": "简化字 (Chinese - simplified)",
+                    "value": "15"
+                  },
+                  {
+                    "name": "簡化字 (Chinese - traditional)",
+                    "value": "16"
+                  },
+                  {
+                    "name": "Português (Brazil)",
+                    "value": "17"
+                  }
+                ],
+                "group": "ADVANCED SETTINGS",
+                "id": "eglantine_language",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "language_index",
+                  "section": "System"
+                },
+                "name": "LANGUAGE",
+                "submenu": "EMULATION"
+              }
+            ],
             "source": {
               "asset": "eglantine_daily-*_windows-x86_64.zip",
               "prerelease": true,
@@ -255,6 +1302,445 @@
             "executable": "lichii.exe",
             "id": "lichii",
             "name": "Lichii",
+            "settings": [
+              {
+                "choices": [
+                  {
+                    "name": "0.25x (180p/270p)",
+                    "value": "0"
+                  },
+                  {
+                    "name": "0.5x (360p/540p)",
+                    "value": "1"
+                  },
+                  {
+                    "name": "0.75x (540p/810p)",
+                    "value": "2"
+                  },
+                  {
+                    "name": "1x (720p/1080p)",
+                    "value": "3"
+                  },
+                  {
+                    "name": "1.25x (900p/1350p)",
+                    "value": "4"
+                  },
+                  {
+                    "name": "1.5x (1080p/1620p)",
+                    "value": "5"
+                  },
+                  {
+                    "name": "2x (1440p/2160p)",
+                    "value": "6"
+                  },
+                  {
+                    "name": "3x (2160p/3240p)",
+                    "value": "7"
+                  },
+                  {
+                    "name": "4x (2880p/4320p)",
+                    "value": "8"
+                  },
+                  {
+                    "name": "5x (3600p/5400p)",
+                    "value": "9"
+                  },
+                  {
+                    "name": "6x (4320p/6480p)",
+                    "value": "10"
+                  },
+                  {
+                    "name": "7x (5040p/7560p)",
+                    "value": "11"
+                  },
+                  {
+                    "name": "8x (5760p/8640p)",
+                    "value": "12"
+                  }
+                ],
+                "description": "Improve the resolution at the cost of increased performance requirements.",
+                "group": "GENERAL SETTINGS",
+                "id": "lichii_resolution",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "resolution_setup",
+                  "section": "Renderer"
+                },
+                "name": "INTERNAL RESOLUTION"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "DEFAULT",
+                    "value": "0"
+                  },
+                  {
+                    "name": "FORCE 4/3",
+                    "value": "1"
+                  },
+                  {
+                    "name": "FORCE 21/9",
+                    "value": "2"
+                  },
+                  {
+                    "name": "FORCE 16/10",
+                    "value": "3"
+                  },
+                  {
+                    "name": "STRETCH",
+                    "value": "4"
+                  }
+                ],
+                "group": "GENERAL SETTINGS",
+                "id": "lichii_aspect_ratio",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "aspect_ratio",
+                  "section": "Renderer"
+                },
+                "name": "GAME ASPECT RATIO"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "FIFO (Vsync ON)",
+                    "value": "2"
+                  },
+                  {
+                    "name": "NO",
+                    "value": "0"
+                  },
+                  {
+                    "name": "YES (MAILBOX) - Vulkan only",
+                    "value": "1"
+                  },
+                  {
+                    "name": "FIFO RELAX - vulkan only",
+                    "value": "3"
+                  }
+                ],
+                "group": "GENERAL SETTINGS",
+                "id": "lichii_vsync",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "use_vsync",
+                  "section": "Renderer"
+                },
+                "name": "VERTICAL SYNC"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Docked",
+                    "value": "1"
+                  },
+                  {
+                    "name": "Handheld",
+                    "value": "0"
+                  }
+                ],
+                "description": "Docked runs games as on a TV; handheld at the portable resolution, which can be faster on weaker PCs.",
+                "group": "GENERAL SETTINGS",
+                "id": "lichii_docked",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "use_docked_mode",
+                  "section": "System"
+                },
+                "name": "CONSOLE MODE"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "On",
+                    "value": "true"
+                  },
+                  {
+                    "name": "Off",
+                    "value": "false"
+                  }
+                ],
+                "description": "Build shaders in the background: less stutter, with brief graphical glitches.",
+                "group": "ADVANCED SETTINGS",
+                "id": "lichii_async_shaders",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "use_asynchronous_shaders",
+                  "section": "Renderer"
+                },
+                "name": "ASYNCHRONOUS SHADERS"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "OPENGL GLSL",
+                    "value": "0"
+                  },
+                  {
+                    "name": "VULKAN",
+                    "value": "1"
+                  },
+                  {
+                    "name": "OPENGL GLASM (NVIDIA)",
+                    "value": "3"
+                  },
+                  {
+                    "name": "OPENGL SPIR-V (AMD)",
+                    "value": "4"
+                  }
+                ],
+                "group": "ADVANCED SETTINGS",
+                "id": "lichii_backend",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "backend",
+                  "section": "Renderer"
+                },
+                "name": "VIDEO",
+                "submenu": "DRIVERS"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "NONE",
+                    "value": "0"
+                  },
+                  {
+                    "name": "FXAA",
+                    "value": "1"
+                  },
+                  {
+                    "name": "SMAA",
+                    "value": "2"
+                  }
+                ],
+                "description": "Anti-aliasing method and level.",
+                "group": "ADVANCED SETTINGS",
+                "id": "lichii_anti_aliasing",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "anti_aliasing",
+                  "section": "Renderer"
+                },
+                "name": "ANTI-ALIASING",
+                "submenu": "VISUAL RENDERING"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "Nearest Neighbor",
+                    "value": "0"
+                  },
+                  {
+                    "name": "Bilinear",
+                    "value": "1"
+                  },
+                  {
+                    "name": "Bicubic",
+                    "value": "2"
+                  },
+                  {
+                    "name": "Gaussian",
+                    "value": "3"
+                  },
+                  {
+                    "name": "Lanczos",
+                    "value": "4"
+                  },
+                  {
+                    "name": "ScaleForce",
+                    "value": "5"
+                  },
+                  {
+                    "name": "AMD's FidelityFX Super Resolution",
+                    "value": "6"
+                  },
+                  {
+                    "name": "Area",
+                    "value": "7"
+                  },
+                  {
+                    "name": "MMPX",
+                    "value": "12"
+                  },
+                  {
+                    "name": "Zero-Tangent",
+                    "value": "8"
+                  },
+                  {
+                    "name": "B-Spline",
+                    "value": "9"
+                  },
+                  {
+                    "name": "Mitchell",
+                    "value": "10"
+                  },
+                  {
+                    "name": "Spline-1",
+                    "value": "11"
+                  },
+                  {
+                    "name": "Snapdragon Game Super Resolution",
+                    "value": "13"
+                  },
+                  {
+                    "name": "Snapdragon Game Super Resolution EdgeDir",
+                    "value": "14"
+                  }
+                ],
+                "description": "Set scaling filter for rendered content.",
+                "group": "ADVANCED SETTINGS",
+                "id": "lichii_scaling_filter",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "scaling_filter",
+                  "section": "Renderer"
+                },
+                "name": "SCALING FILTER",
+                "submenu": "VISUAL RENDERING"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "HIGH",
+                    "value": "1"
+                  },
+                  {
+                    "name": "NORMAL",
+                    "value": "0"
+                  }
+                ],
+                "description": "Default is 'HIGH', set to 'NORMAL' to increase performance at the cost of accuracy.",
+                "group": "ADVANCED SETTINGS",
+                "id": "lichii_gpu_accuracy",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "gpu_accuracy",
+                  "section": "Renderer"
+                },
+                "name": "GPU ACCURACY",
+                "submenu": "VIDEO"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "DEFAULT",
+                    "value": "1"
+                  },
+                  {
+                    "name": "2x",
+                    "value": "2"
+                  },
+                  {
+                    "name": "4x",
+                    "value": "3"
+                  },
+                  {
+                    "name": "8x",
+                    "value": "4"
+                  },
+                  {
+                    "name": "16x",
+                    "value": "5"
+                  }
+                ],
+                "description": "Enhance the quality of textures on surface.",
+                "group": "ADVANCED SETTINGS",
+                "id": "lichii_anisotropy",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "max_anisotropy",
+                  "section": "Renderer"
+                },
+                "name": "ANISOTROPIC FILTERING",
+                "submenu": "VISUAL RENDERING"
+              },
+              {
+                "choices": [
+                  {
+                    "name": "American English",
+                    "value": "1"
+                  },
+                  {
+                    "name": "日本語 (Japanese)",
+                    "value": "0"
+                  },
+                  {
+                    "name": "Français",
+                    "value": "2"
+                  },
+                  {
+                    "name": "Español",
+                    "value": "5"
+                  },
+                  {
+                    "name": "Deutsch",
+                    "value": "3"
+                  },
+                  {
+                    "name": "Italiano",
+                    "value": "4"
+                  },
+                  {
+                    "name": "Nederlands",
+                    "value": "8"
+                  },
+                  {
+                    "name": "Português",
+                    "value": "9"
+                  },
+                  {
+                    "name": "Русский (Russian)",
+                    "value": "10"
+                  },
+                  {
+                    "name": "한국어 (Korean)",
+                    "value": "7"
+                  },
+                  {
+                    "name": "Chinese",
+                    "value": "6"
+                  },
+                  {
+                    "name": "Taiwanese",
+                    "value": "11"
+                  },
+                  {
+                    "name": "British",
+                    "value": "12"
+                  },
+                  {
+                    "name": "French (Canadian)",
+                    "value": "13"
+                  },
+                  {
+                    "name": "Spanish (Latin America)",
+                    "value": "14"
+                  },
+                  {
+                    "name": "简化字 (Chinese - simplified)",
+                    "value": "15"
+                  },
+                  {
+                    "name": "簡化字 (Chinese - traditional)",
+                    "value": "16"
+                  },
+                  {
+                    "name": "Português (Brazil)",
+                    "value": "17"
+                  }
+                ],
+                "group": "ADVANCED SETTINGS",
+                "id": "lichii_language",
+                "ini": {
+                  "file": "user/config/qt-config.ini",
+                  "key": "language_index",
+                  "section": "System"
+                },
+                "name": "LANGUAGE",
+                "submenu": "EMULATION"
+              }
+            ],
             "source": {
               "asset": "lichii-windows-x86_64.zip",
               "prerelease": false,
@@ -284,5 +1770,5 @@
     }
   ],
   "schema": 2,
-  "sequence": 5
+  "sequence": 6
 }

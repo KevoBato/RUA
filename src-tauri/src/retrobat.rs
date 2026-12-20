@@ -23,6 +23,16 @@ impl RetroBatPaths {
             .join("es_systems_rua.cfg")
     }
 
+    /// RUA's emulator options for EmulationStation, next to the sidecar.
+    pub fn sidecar_features_cfg(&self) -> PathBuf {
+        self.root.join("emulationstation").join(".emulationstation").join("es_features_rua.cfg")
+    }
+
+    /// Where EmulationStation saves the options picked in its menus.
+    pub fn es_settings_cfg(&self) -> PathBuf {
+        self.root.join("emulationstation").join(".emulationstation").join("es_settings.cfg")
+    }
+
     pub fn user_rua_dir(&self) -> PathBuf {
         self.root.join("user").join("rua")
     }

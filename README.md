@@ -172,6 +172,30 @@ of it somewhere safe and offline.
   swaps `RUA.exe` (the running one becomes `RUA.exe.old`, removed when the new
   one starts) and restarts.
 
+## Emulator options in EmulationStation
+
+RetroBat's own systems (Switch) keep RetroBat's options for their emulators.
+For RUA's own systems, a manifest lists each emulator's options (`settings`):
+RUA writes them to `emulationstation\.emulationstation\es_features_rua.cfg`,
+which EmulationStation loads next to its own `es_features.cfg`, so they show in
+a system's **Advanced system options** and in a game's options. ES saves what
+the player picks in `es_settings.cfg` (`ps5.kytyps5_hdr`, or
+`ps5["Some Game.ps5"].kytyps5_hdr` for one game), and when RUA starts a game it
+applies the game's choice, else the system's: extra arguments on the command
+line (`"args"` on a choice: KytyPS5) or a key in the emulator's own settings
+file (`"ini"`: Eglantine's and Lichii's `user\config\qt-config.ini`, with
+`key\default=false` as Qt expects). AUTO changes nothing, so what was set in
+the emulator itself stays.
+
+- PS5 (KytyPS5): resolution, present mode, stretch, HDR, refresh rate,
+  performance overlay, PS5 Pro mode, shader cache, trophy notifications, skip
+  notice screen, console language, audio output, AMD CPU patches, PSN sign-in,
+  hide cursor.
+- Switch 2 (Eglantine, Lichii): internal resolution, aspect ratio, vsync,
+  docked or handheld, asynchronous shaders, graphics backend, anti-aliasing,
+  scaling filter, GPU accuracy, anisotropic filtering, language; the same
+  choices RetroBat gives Eden.
+
 ## RetroBat open or closed
 
 RUA works with RetroBat open. It won't install or uninstall an add-on while one

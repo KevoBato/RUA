@@ -533,6 +533,12 @@ pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Resu
     for m in manifests.iter().filter(|m| !m.retrobat.builtin_system) {
         write_atomic(&paths.launch_table(&m.retrobat.system_id), &generate_launch_table(m)?)?;
     }
+    let features = paths.sidecar_features_cfg();
+    match crate::settings::features_cfg(&manifests) {
+        Some(xml) => write_atomic(&features, &xml)?,
+        None if features.exists() => fs::remove_file(&features).map_err(io_err("couldn't remove", &features))?,
+        None => {}
+    }
     let sidecar = paths.sidecar_systems_cfg();
     if manifests.iter().any(|m| !m.retrobat.builtin_system) {
         write_atomic(&sidecar, &generate_sidecar_systems_cfg(&manifests)?)?;

@@ -42,6 +42,9 @@ pub struct LaunchEntry {
     /// Keys, firmware and such, copied from RetroBat's `bios` folder first.
     #[serde(default)]
     pub bios_files: Vec<BiosFiles>,
+    /// Its options in EmulationStation, applied before each game.
+    #[serde(default)]
+    pub settings: Vec<crate::settings::EmulatorSetting>,
 }
 
 #[derive(Debug, Error)]
@@ -77,6 +80,8 @@ pub struct Launch {
     /// Folders to make inside `data_dir` before starting.
     pub data_subdirs: Vec<PathBuf>,
     pub bios: Vec<BiosCopy>,
+    /// Keys set in the emulator's settings files from the game's options.
+    pub ini: Vec<crate::settings::IniEdit>,
 }
 
 /// A [`BiosFiles`] rule with its folders resolved.
@@ -168,6 +173,9 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
     if entry.data_subdirs.iter().any(|d| !is_safe_rel_path(d)) || (!entry.data_subdirs.is_empty() && entry.data_dir.is_none()) {
         return Err(unsafe_("dataSubdirs", &entry.data_subdirs.join(" ")));
     }
+    if crate::settings::validate(&entry.id, &entry.settings).is_err() {
+        return Err(unsafe_("settings", &entry.id));
+    }
     for b in &entry.bios_files {
         if b.validate().is_err() {
             return Err(unsafe_("biosFiles", &format!("{} -> {}", b.from, b.to)));
@@ -180,13 +188,23 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
     }
 
     let working_dir = paths.rel(&entry.emulator_dir);
+    // The player's options for this game, else for the system
+    let options = if entry.settings.is_empty() {
+        crate::settings::Applied::default()
+    } else {
+        let saved = crate::settings::read_es_settings(&paths.es_settings_cfg());
+        crate::settings::resolve(&entry.settings, &saved, system, rom, &working_dir)
+    };
     Ok(Launch {
         emulator_id: entry.id.clone(),
         program: working_dir.join(&entry.executable),
         args: {
             let game = game_file(rom);
-            entry.args.iter().map(|a| a.replace(ROM_ARG, &game)).collect()
+            let mut args: Vec<String> = entry.args.iter().map(|a| a.replace(ROM_ARG, &game)).collect();
+            args.extend(options.args);
+            args
         },
+        ini: options.ini,
         working_dir,
         data_dir: entry.data_dir.as_ref().map(|d| paths.rel(&format!("{}/{d}", entry.emulator_dir))),
         data_subdirs: entry
@@ -231,6 +249,12 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
         sync_bios(copy).map_err(|e| LaunchError::Bios {
             from: copy.from.display().to_string(),
             to: copy.to.display().to_string(),
+            reason: e.to_string(),
+        })?;
+    }
+    for edit in &launch.ini {
+        crate::settings::set_ini(&edit.file, &edit.section, &edit.key, &edit.value).map_err(|e| LaunchError::Start {
+            path: edit.file.display().to_string(),
             reason: e.to_string(),
         })?;
     }
