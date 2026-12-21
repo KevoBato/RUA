@@ -152,9 +152,16 @@ pub fn swap_exe(exe: &Path, new_exe: &Path) -> Result<(), String> {
 }
 
 /// Removes what an update left: RUA.exe.old (now that the new RUA runs) and
-/// the update folder.
+/// the update folder. The old RUA starts the new one and then exits, so for a
+/// moment it still holds RUA.exe.old: keep trying for up to 15 seconds.
 pub fn clean_up(exe: &Path) {
-    let _ = fs::remove_file(exe.with_extension("exe.old"));
+    let old = exe.with_extension("exe.old");
+    for _ in 0..60 {
+        if !old.exists() || fs::remove_file(&old).is_ok() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
     if let Some(dir) = exe.parent() {
         let _ = fs::remove_dir_all(dir.join("update"));
         let _ = fs::remove_file(dir.join("RUA.exe.new"));

@@ -135,8 +135,9 @@ pub fn run() {
             // window's data next to the exe, and keep RUA in RetroBat's menu
             let exe = std::env::current_exe().ok();
             // What an update left behind: the old RUA.exe
-            if let Some(e) = exe.as_deref() {
-                selfupdate::clean_up(e);
+            // (in the background, as the old RUA may still be exiting)
+            if let Some(e) = exe.clone() {
+                std::thread::spawn(move || selfupdate::clean_up(&e));
             }
             if let Some((exe, root)) = exe.as_deref().and_then(|e| Some((e, portable::retrobat_root_from_exe(e)?))) {
                 if let Some(dir) = exe.parent() {
