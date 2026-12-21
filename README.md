@@ -203,10 +203,23 @@ the emulator itself stays.
   performance overlay, PS5 Pro mode, shader cache, trophy notifications, skip
   notice screen, console language, audio output, AMD CPU patches, PSN sign-in,
   hide cursor.
-- Switch 2 (Eglantine, Lichii): internal resolution, aspect ratio, vsync,
-  docked or handheld, asynchronous shaders, graphics backend, anti-aliasing,
-  scaling filter, GPU accuracy, anisotropic filtering, language; the same
-  choices RetroBat gives Eden.
+- Switch 2 (Eglantine, Lichii): every option RetroBat gives Eden, with
+  its values: resolution, aspect ratio, vsync, docked or handheld, shaders,
+  graphics and audio backends, anti-aliasing, scaling filter (FSR 1 and SGSR
+  included), GPU and CPU accuracy, anisotropic filtering, ASTC recompression,
+  language, region, RAM size, multicore, speed limit, audio channels, and the
+  controls (each player's controller type, inverted face buttons, dead zone,
+  stick range, motion, raw input, the controller applet), which RUA's pad
+  setup reads. Then what these emulators add, with the values from their own
+  source: FSR sharpness, frame generation (type, multiplier, target frame
+  rate), NVIDIA DLSS and its quality, and fixes for Mario Kart World (30 FPS,
+  dynamic FPS) and Hyrule Warriors: Age of Imprisonment. Lichii also has its
+  DLSS model preset, the game's own DLSS, AMD FSR 4, HDR output (format, peak
+  luminance, reference white), the Switch 2 frame-rate limit, an FPS limit,
+  Mario Kart World's 60 FPS mode and Ocarina of Time's upscaling options.
+  Eglantine and Lichii number some of these differently, so each has its own
+  list. An option that is more than one key (speed limit) lists each
+  choice's keys (`"set"`), and the control options are marked `"pads"`.
 
 ## Controllers and the exit hotkey
 

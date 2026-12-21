@@ -111,6 +111,8 @@ pub struct PadSetup {
     pub config: PathBuf,
     /// Its name, for its own exit shortcut.
     pub app: String,
+    /// The player's controller options for this game.
+    pub options: crate::controls::PadOptions,
 }
 
 /// What ES passes after `--launch`.
@@ -264,6 +266,7 @@ pub fn resolve(paths: &RetroBatPaths, launch: &LaunchArgs) -> Result<Launch, Lau
             style,
             players: launch.players.clone(),
             app: if entry.name.is_empty() { entry.id.clone() } else { entry.name.clone() },
+            options: crate::controls::PadOptions::from_options(&options.pads),
         });
     Ok(Launch {
         emulator_id: entry.id.clone(),
@@ -334,13 +337,14 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
     if let Some(setup) = &launch.pads {
         set_up_pads(launch, setup);
     }
-    let mut child = Command::new(&launch.program)
-        .args(&launch.args)
-        .current_dir(&launch.working_dir)
-        // As RetroBat starts Eden: SDL reads pads through raw input
-        .env("SDL_JOYSTICK_RAWINPUT", "1")
-        .spawn()
-        .map_err(start)?;
+    let mut command = Command::new(&launch.program);
+    command.args(&launch.args).current_dir(&launch.working_dir);
+    // As RetroBat starts Eden: SDL reads pads through raw input, unless the
+    // player turned it off
+    if !launch.pads.as_ref().is_some_and(|p| p.options.no_raw_input) {
+        command.env("SDL_JOYSTICK_RAWINPUT", "1");
+    }
+    let mut child = command.spawn().map_err(start)?;
     if launch.exit_hotkey {
         watch_exit_hotkey(&launch.sdl_dll, &mut child);
     }
@@ -353,15 +357,16 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
 /// keeps the pads it has.
 fn set_up_pads(launch: &Launch, setup: &PadSetup) {
     let version = crate::sdl::emulator_sdl_version(&launch.program);
-    let devices = crate::sdl::Sdl::load(&launch.sdl_dll).map(|sdl| sdl.devices(version)).unwrap_or_default();
+    let raw_input = !setup.options.no_raw_input;
+    let devices = crate::sdl::Sdl::load(&launch.sdl_dll).map(|sdl| sdl.devices(version, raw_input)).unwrap_or_default();
     let pads = crate::controls::match_players(&setup.players, &devices);
     let mut ini = crate::ini::Ini::load(&setup.config);
     match setup.style.as_str() {
         "eden" => {
             if !devices.is_empty() {
-                crate::controls::eden_controls(&mut ini, &pads, &devices);
+                crate::controls::eden_controls(&mut ini, &pads, &devices, &setup.options);
             }
-            crate::controls::eden_shortcuts(&mut ini, &setup.app);
+            crate::controls::eden_shortcuts(&mut ini, &setup.app, &setup.options);
         }
         _ => return,
     }

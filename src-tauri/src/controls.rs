@@ -221,10 +221,64 @@ fn eden_input(raw: &Raw, port: usize, guid: &str) -> String {
     }
 }
 
+/// The player's controller options (RetroBat's Eden ones), from the
+/// system's or the game's advanced options; AUTO keeps RetroBat's defaults.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PadOptions {
+    /// Players 1 to 4: 0 Pro Controller, 1 dual Joy-Con, 2 left Joy-Con,
+    /// 3 right Joy-Con, 4 handheld, 5 GameCube.
+    pub types: [u8; 4],
+    /// A/B and X/Y swapped: A at the bottom, as on an Xbox pad.
+    pub invert_buttons: bool,
+    /// In percent.
+    pub deadzone: u32,
+    pub range: u32,
+    pub motion: bool,
+    /// SDL3's own pad view, without Windows raw input.
+    pub no_raw_input: bool,
+    /// The emulator's "which controllers?" screen in multiplayer games.
+    pub controller_applet: bool,
+}
+
+impl Default for PadOptions {
+    fn default() -> Self {
+        PadOptions { types: [0; 4], invert_buttons: false, deadzone: 15, range: 100, motion: false, no_raw_input: false, controller_applet: false }
+    }
+}
+
+impl PadOptions {
+    pub fn from_options(options: &std::collections::HashMap<String, String>) -> Self {
+        let mut o = PadOptions::default();
+        let get = |name: &str| options.get(name).map(|v| v.trim());
+        let on = |name: &str| get(name).map(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        for (i, t) in o.types.iter_mut().enumerate() {
+            if let Some(v) = get(&format!("player{}_type", i + 1)).and_then(|v| v.parse::<u8>().ok()).filter(|v| *v <= 5) {
+                *t = v;
+            }
+        }
+        o.invert_buttons = on("invert_buttons").unwrap_or(false);
+        if let Some(v) = get("deadzone").and_then(|v| v.parse().ok()).filter(|v| *v <= 100) {
+            o.deadzone = v;
+        }
+        if let Some(v) = get("range").and_then(|v| v.parse().ok()).filter(|v| (10..=200).contains(v)) {
+            o.range = v;
+        }
+        o.motion = on("motion").unwrap_or(false);
+        o.no_raw_input = on("norawinput").unwrap_or(false);
+        o.controller_applet = on("controller_applet").unwrap_or(false);
+        o
+    }
+
+    /// The `deadzone:..,range:..` of a stick entry, as RetroBat writes them.
+    fn stick(&self) -> String {
+        format!("deadzone:{},range:{:.6}", self.deadzone as f64 / 100.0, self.range as f64 / 100.0)
+    }
+}
+
 /// RetroBat's controller shortcuts for an Eden-family emulator, with its own
 /// name in "Exit <name>": Minus + Plus (Select + Start) quits, as everywhere
 /// in RetroBat, without asking first.
-pub fn eden_shortcuts(ini: &mut Ini, app: &str) {
+pub fn eden_shortcuts(ini: &mut Ini, app: &str, options: &PadOptions) {
     let exit = format!("Exit%20{}", app.replace(' ', "%20"));
     let prefix = "Shortcuts\\Main%20Window";
     for k in ini.keys("UI") {
@@ -251,6 +305,21 @@ pub fn eden_shortcuts(ini: &mut Ini, app: &str) {
         ini.set(section, &format!("{key}\\default"), default);
         ini.set(section, key, value);
     }
+    // RetroBat turns the "which controllers?" screen off unless asked; newer
+    // builds read controller_applet_mode (2 off, 1 real hardware)
+    if options.controller_applet {
+        ini.set("UI", "disableControllerApplet\\default", "true");
+        ini.set("UI", "disableControllerApplet", "false");
+        if ini.get("LibraryApplet", "controller_applet_mode").as_deref() != Some("1") {
+            ini.set("LibraryApplet", "controller_applet_mode\\default", "true");
+            ini.set("LibraryApplet", "controller_applet_mode", "0");
+        }
+    } else {
+        ini.set("UI", "disableControllerApplet\\default", "false");
+        ini.set("UI", "disableControllerApplet", "true");
+        ini.set("LibraryApplet", "controller_applet_mode\\default", "false");
+        ini.set("LibraryApplet", "controller_applet_mode", "2");
+    }
     let mut set = |name: &str, keys: &str, pad: &str| {
         ini.set("UI", &format!("{prefix}\\{name}\\KeySeq\\default"), "false");
         ini.set("UI", &format!("{prefix}\\{name}\\KeySeq"), keys);
@@ -269,21 +338,30 @@ pub fn eden_shortcuts(ini: &mut Ini, app: &str) {
 /// `CreateControllerConfiguration` for SDL3 builds, with its defaults (Pro
 /// Controller, dead zone 15%, motion off). Players whose pad has no SDL3
 /// gamepad mapping are left out.
-pub fn eden_controls(ini: &mut Ini, pads: &[(EsPlayer, &Device)], devices: &[Device]) {
+pub fn eden_controls(ini: &mut Ini, pads: &[(EsPlayer, &Device)], devices: &[Device], options: &PadOptions) {
     let set = |ini: &mut Ini, key: &str, default: bool, value: &str| {
         ini.set("Controls", &format!("{key}\\default"), if default { "true" } else { "false" });
         ini.set("Controls", key, value);
     };
-    ini.set("Controls", "enable_raw_input\\default", "false");
-    ini.set("Controls", "enable_raw_input", "true");
+    ini.set("Controls", "enable_raw_input\\default", if options.no_raw_input { "true" } else { "false" });
+    ini.set("Controls", "enable_raw_input", if options.no_raw_input { "false" } else { "true" });
     ini.remove_where("Controls", |k| (0..10).any(|i| k.starts_with(&format!("player_{i}"))));
-    set(ini, "motion_device", true, "[empty]");
-    set(ini, "motion_enabled", false, "false");
+    if options.motion {
+        set(ini, "motion_device", true, "\"engine:motion_emu,update_period:100,sensitivity:0.01\"");
+        set(ini, "motion_enabled", true, "true");
+    } else {
+        set(ini, "motion_device", true, "[empty]");
+        set(ini, "motion_enabled", false, "false");
+    }
     set(ini, "enable_accurate_vibrations", false, "true");
+    let zone = options.stick();
 
     let mut joycon_port = 0;
     for (p, d) in pads {
-        let player = format!("player_{}_", p.player.saturating_sub(1));
+        let index = p.player.saturating_sub(1);
+        let kind = options.types.get(index as usize).copied().unwrap_or(0);
+        // Handheld is Eden's player 9
+        let player = if kind == 4 { "player_8_".to_string() } else { format!("player_{index}_") };
         let k = |name: &str| format!("{player}{name}");
         let joycons = d.name.contains("Joy-Con") && d.name.contains("L/R");
         let Some(mapping) = d.mapping.as_deref().filter(|_| !joycons).or(joycons.then_some("")) else {
@@ -293,8 +371,8 @@ pub fn eden_controls(ini: &mut Ini, pads: &[(EsPlayer, &Device)], devices: &[Dev
         let port = devices.iter().filter(|o| o.order < d.order && eden_guid(&o.guid) == guid).count();
         let xinput = d.vendor == 0x045e;
 
-        set(ini, &k("type"), true, "0");
-        set(ini, &k("connected"), p.player == 1, "true");
+        set(ini, &k("type"), kind == 0, &kind.to_string());
+        set(ini, &k("connected"), p.player == 1 && kind != 4, "true");
         set(ini, &k("vibration_enabled"), true, "true");
         ini.set("Controls", &format!("{}\\default", k("left_vibration_device")), "true");
         ini.set("Controls", &format!("{}\\default", k("right_vibration_device")), "true");
@@ -332,9 +410,9 @@ pub fn eden_controls(ini: &mut Ini, pads: &[(EsPlayer, &Device)], devices: &[Dev
                 set(ini, &k(name), false, "[empty]");
             }
             set(ini, &k("lstick"), false, &format!(
-                "\"engine:joycon,axis_x:0,guid:00000000000000000000000000000001,port:{joycon_port},pad:1,axis_y:1,deadzone:0.15,range:1.000000\""));
+                "\"engine:joycon,axis_x:0,guid:00000000000000000000000000000001,port:{joycon_port},pad:1,axis_y:1,{zone}\""));
             set(ini, &k("rstick"), false, &format!(
-                "\"engine:joycon,axis_x:2,guid:00000000000000000000000000000002,port:{joycon_port},pad:2,axis_y:3,deadzone:0.15,range:1.000000\""));
+                "\"engine:joycon,axis_x:2,guid:00000000000000000000000000000002,port:{joycon_port},pad:2,axis_y:3,{zone}\""));
             joycon_port += 1;
             continue;
         }
@@ -342,12 +420,29 @@ pub fn eden_controls(ini: &mut Ini, pads: &[(EsPlayer, &Device)], devices: &[Dev
         if xinput {
             set(ini, &k("motionleft"), true, "[empty]");
             set(ini, &k("motionright"), true, "[empty]");
+            // An Xbox pad has no motion: with motion on, a single Joy-Con
+            // player tilts with a stick click, as in RetroBat
+            if options.motion && (kind == 2 || kind == 3) {
+                if let Some(raw) = raw_input(mapping, if kind == 3 { "leftstick" } else { "rightstick" }) {
+                    let v = format!("\"{}\"", eden_input(&raw, port, &guid));
+                    let (on, off) = if kind == 2 { ("motionleft", "motionright") } else { ("motionright", "motionleft") };
+                    set(ini, &k(on), false, &v);
+                    set(ini, &k(off), false, "[empty]");
+                }
+            }
         } else {
             let motion = format!("\"engine:sdl,motion:0,port:{port},guid:{guid}\"");
             set(ini, &k("motionleft"), false, &motion);
             set(ini, &k("motionright"), false, &motion);
         }
         for (name, element) in EDEN_BUTTONS {
+            let name = match (options.invert_buttons, name) {
+                (true, "button_a") => "button_b",
+                (true, "button_b") => "button_a",
+                (true, "button_x") => "button_y",
+                (true, "button_y") => "button_x",
+                _ => name,
+            };
             match raw_input(mapping, element) {
                 Some(raw) => set(ini, &k(name), false, &format!("\"{}\"", eden_input(&raw, port, &guid))),
                 None => set(ini, &k(name), false, "[empty]"),
@@ -368,7 +463,7 @@ pub fn eden_controls(ini: &mut Ini, pads: &[(EsPlayer, &Device)], devices: &[Dev
         for (stick, x, y) in [("lstick", "leftx", "lefty"), ("rstick", "rightx", "righty")] {
             match (raw_input(mapping, x), raw_input(mapping, y)) {
                 (Some(Raw::Axis(ax, sx)), Some(Raw::Axis(ay, sy))) => {
-                    let mut v = format!("engine:sdl,axis_x:{ax},port:{port},guid:{guid},axis_y:{ay},deadzone:0.15,range:1.000000");
+                    let mut v = format!("engine:sdl,axis_x:{ax},port:{port},guid:{guid},axis_y:{ay},{zone}");
                     if sx > 0 {
                         v += ",invert_x:-";
                     }
@@ -466,8 +561,8 @@ mod tests {
         let f = d.join("qt-config.ini");
         std::fs::write(&f, "[Controls]\nplayer_0_button_a=old\nplayer_5_type=3\n\n[UI]\nShortcuts\\Main%20Window\\Load%20File\\KeySeq=Esc\n").unwrap();
         let mut ini = Ini::load(&f);
-        eden_controls(&mut ini, &pads, &devices);
-        eden_shortcuts(&mut ini, "Eglantine");
+        eden_controls(&mut ini, &pads, &devices, &PadOptions::default());
+        eden_shortcuts(&mut ini, "Eglantine", &PadOptions::default());
         let g = "03000000" .to_string() + "5e0400008e02000000007200";
         assert_eq!(eden_guid("030003f05e0400008e02000000007200"), g);
         assert_eq!(ini.get("Controls", "player_0_button_a").unwrap(), format!("\"engine:sdl,port:1,guid:{g},button:1\""), "second of two same pads, east = b1");
@@ -482,6 +577,30 @@ mod tests {
         assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Load%20File\\KeySeq").unwrap(), "", "Esc is Exit's");
         assert_eq!(ini.get("UI", "confirmStop").unwrap(), "2", "quits without asking");
         std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn follows_the_players_options() {
+        let devices = vec![dev(0, "030003f05e0400008e02000000007200", "p0", "Xbox 360 Controller")];
+        let players = vec![EsPlayer { player: 1, path: "p0".into(), ..Default::default() }];
+        let pads = match_players(&players, &devices);
+        let opts: std::collections::HashMap<String, String> =
+            [("player1_type", "4"), ("invert_buttons", "1"), ("deadzone", "20"), ("range", "110"), ("norawinput", "1"), ("controller_applet", "1")]
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+        let o = PadOptions::from_options(&opts);
+        let mut ini = Ini::load(std::path::Path::new("no-such-dir/qt-config.ini"));
+        eden_controls(&mut ini, &pads, &devices, &o);
+        eden_shortcuts(&mut ini, "Eglantine", &o);
+        let g = eden_guid("030003f05e0400008e02000000007200");
+        assert_eq!(ini.get("Controls", "player_8_type").unwrap(), "4", "handheld is player 9");
+        assert!(ini.get("Controls", "player_0_type").is_none());
+        assert_eq!(ini.get("Controls", "player_8_button_b").unwrap(), format!("\"engine:sdl,port:0,guid:{g},button:1\""), "A and B swapped");
+        assert_eq!(ini.get("Controls", "player_8_lstick").unwrap(), format!("\"engine:sdl,axis_x:0,port:0,guid:{g},axis_y:1,deadzone:0.2,range:1.100000\""));
+        assert_eq!(ini.get("Controls", "enable_raw_input").unwrap(), "false");
+        assert_eq!(ini.get("LibraryApplet", "controller_applet_mode").unwrap(), "0");
+        assert_eq!(PadOptions::from_options(&Default::default()), PadOptions::default());
     }
 
     #[test]

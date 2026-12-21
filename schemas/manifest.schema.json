@@ -324,7 +324,9 @@
                 "description": "Top-level files or folders in emulatorDir that aren't the emulator's own (RetroBat's Configure Ryujinx.bat) and stay through updates and uninstalls."
               },
               "controllers": {
-                "enum": ["eden"],
+                "enum": [
+                  "eden"
+                ],
                 "description": "How RUA sets up the player's pads in the emulator before each game, as RetroBat does for its own: eden for the Eden family (Eglantine, Lichii), with RetroBat's Select + Start exit shortcut. Needs dataDir user."
               },
               "exitHotkey": {
@@ -333,7 +335,7 @@
               },
               "settings": {
                 "type": "array",
-                "maxItems": 48,
+                "maxItems": 64,
                 "description": "The emulator's options in EmulationStation, for systems of RUA's own: written to es_features_<system>.cfg and applied by RUA before each game.",
                 "items": {
                   "type": "object",
@@ -399,6 +401,34 @@
                               "minLength": 1,
                               "maxLength": 128
                             }
+                          },
+                          "set": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "description": "Keys to set in the option's ini file for this choice, in place of writing its value to the option's own key.",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "section",
+                                "key",
+                                "value"
+                              ],
+                              "properties": {
+                                "section": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -425,6 +455,10 @@
                           "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
                         }
                       }
+                    },
+                    "pads": {
+                      "type": "boolean",
+                      "description": "Read by RUA's controller setup instead of written anywhere: <emulator id>_ then player1_type..player4_type, invert_buttons, deadzone, range, motion, norawinput or controller_applet."
                     }
                   }
                 }

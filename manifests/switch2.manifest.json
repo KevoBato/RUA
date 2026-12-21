@@ -350,6 +350,10 @@
               {
                 "name": "Snapdragon Game Super Resolution EdgeDir",
                 "value": "14"
+              },
+              {
+                "name": "AMD FSR 1, softer sharpening",
+                "value": "15"
               }
             ],
             "ini": {
@@ -498,6 +502,929 @@
               "section": "System",
               "key": "language_index"
             }
+          },
+          {
+            "id": "eglantine_region",
+            "name": "REGION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "description": "Force the region of the system.",
+            "choices": [
+              {
+                "name": "JAPAN",
+                "value": "0"
+              },
+              {
+                "name": "USA",
+                "value": "1"
+              },
+              {
+                "name": "EUROPE",
+                "value": "2"
+              },
+              {
+                "name": "AUSTRALIA",
+                "value": "3"
+              },
+              {
+                "name": "CHINA",
+                "value": "4"
+              },
+              {
+                "name": "KOREA",
+                "value": "5"
+              },
+              {
+                "name": "TAIWAN",
+                "value": "6"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "region_index"
+            }
+          },
+          {
+            "id": "eglantine_memory",
+            "name": "RAM SIZE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "4GB (Default)",
+                "value": "0"
+              },
+              {
+                "name": "6GB (Unsafe)",
+                "value": "1"
+              },
+              {
+                "name": "8GB (Unsafe)",
+                "value": "2"
+              },
+              {
+                "name": "10GB (Unsafe)",
+                "value": "3"
+              },
+              {
+                "name": "12GB (Unsafe)",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Core",
+              "key": "memory_layout_mode"
+            }
+          },
+          {
+            "id": "eglantine_cpu_accuracy",
+            "name": "CPU ACCURACY",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "description": "Leave AUTO as default except the game requires specific setting.",
+            "choices": [
+              {
+                "name": "ACCURATE",
+                "value": "1"
+              },
+              {
+                "name": "UNSAFE",
+                "value": "2"
+              },
+              {
+                "name": "PARANOID",
+                "value": "3"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Cpu",
+              "key": "cpu_accuracy"
+            }
+          },
+          {
+            "id": "eglantine_multicore",
+            "name": "MULTICORE CPU EMULATION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Core",
+              "key": "use_multi_core"
+            }
+          },
+          {
+            "id": "eglantine_speed_limit",
+            "name": "SET SPEED LIMIT",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "100%",
+                "value": "100",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "100"
+                  }
+                ]
+              },
+              {
+                "name": "50%",
+                "value": "50",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "50"
+                  }
+                ]
+              },
+              {
+                "name": "66%",
+                "value": "66",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "66"
+                  }
+                ]
+              },
+              {
+                "name": "83%",
+                "value": "83",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "83"
+                  }
+                ]
+              },
+              {
+                "name": "110%",
+                "value": "110",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "110"
+                  }
+                ]
+              },
+              {
+                "name": "150%",
+                "value": "150",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "150"
+                  }
+                ]
+              },
+              {
+                "name": "NO LIMIT",
+                "value": "none",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "false"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "100"
+                  }
+                ]
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Core",
+              "key": "speed_limit"
+            }
+          },
+          {
+            "id": "eglantine_astc_recompression",
+            "name": "ASTC RECOMPRESSION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "description": "For games using ASTC textures, switch to medium when using 6GB VRAM GPU and low when using 4GB-2GB VRAM GPU.",
+            "choices": [
+              {
+                "name": "UNCOMPRESSED (best quality)",
+                "value": "0"
+              },
+              {
+                "name": "MEDIUM QUALITY",
+                "value": "2"
+              },
+              {
+                "name": "LOW QUALITY",
+                "value": "1"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "astc_recompression"
+            }
+          },
+          {
+            "id": "eglantine_fsr_sharpening",
+            "name": "FSR SHARPNESS (RCAS)",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Sharpening of the AMD FSR upscaler used in place of a game's DLSS, and of the AMD FSR 1 and SGSR scaling filters.",
+            "choices": [
+              {
+                "name": "0% (OFF)",
+                "value": "0"
+              },
+              {
+                "name": "10%",
+                "value": "10"
+              },
+              {
+                "name": "25% (default)",
+                "value": "25"
+              },
+              {
+                "name": "50%",
+                "value": "50"
+              },
+              {
+                "name": "75%",
+                "value": "75"
+              },
+              {
+                "name": "100%",
+                "value": "100"
+              },
+              {
+                "name": "150%",
+                "value": "150"
+              },
+              {
+                "name": "200%",
+                "value": "200"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "fsr_sharpening_slider"
+            }
+          },
+          {
+            "id": "eglantine_audio_channels",
+            "name": "AUDIO CHANNELS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "AUDIO",
+            "choices": [
+              {
+                "name": "STEREO",
+                "value": "1"
+              },
+              {
+                "name": "SURROUND",
+                "value": "2"
+              },
+              {
+                "name": "MONO",
+                "value": "0"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "sound_index"
+            }
+          },
+          {
+            "id": "eglantine_audio_backend",
+            "name": "AUDIO",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "DRIVERS",
+            "choices": [
+              {
+                "name": "CUBEB",
+                "value": "1"
+              },
+              {
+                "name": "SDL3",
+                "value": "2"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Audio",
+              "key": "output_engine"
+            }
+          },
+          {
+            "id": "eglantine_player1_type",
+            "name": "PLAYER 1 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_player2_type",
+            "name": "PLAYER 2 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_player3_type",
+            "name": "PLAYER 3 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_player4_type",
+            "name": "PLAYER 4 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_invert_buttons",
+            "name": "INVERT FACE BUTTONS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Invert A/B and X/Y buttons.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_deadzone",
+            "name": "ANALOG DEADZONE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Ignore analog stick movement below this threshold.",
+            "choices": [
+              {
+                "name": "0%",
+                "value": "0"
+              },
+              {
+                "name": "5%",
+                "value": "5"
+              },
+              {
+                "name": "10%",
+                "value": "10"
+              },
+              {
+                "name": "15%",
+                "value": "15"
+              },
+              {
+                "name": "20%",
+                "value": "20"
+              },
+              {
+                "name": "25%",
+                "value": "25"
+              },
+              {
+                "name": "30%",
+                "value": "30"
+              },
+              {
+                "name": "35%",
+                "value": "35"
+              },
+              {
+                "name": "40%",
+                "value": "40"
+              },
+              {
+                "name": "45%",
+                "value": "45"
+              },
+              {
+                "name": "50%",
+                "value": "50"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_range",
+            "name": "ANALOG RANGE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "choices": [
+              {
+                "name": "50%",
+                "value": "50"
+              },
+              {
+                "name": "60%",
+                "value": "60"
+              },
+              {
+                "name": "70%",
+                "value": "70"
+              },
+              {
+                "name": "80%",
+                "value": "80"
+              },
+              {
+                "name": "90%",
+                "value": "90"
+              },
+              {
+                "name": "100%",
+                "value": "100"
+              },
+              {
+                "name": "110%",
+                "value": "110"
+              },
+              {
+                "name": "120%",
+                "value": "120"
+              },
+              {
+                "name": "130%",
+                "value": "130"
+              },
+              {
+                "name": "140%",
+                "value": "140"
+              },
+              {
+                "name": "150%",
+                "value": "150"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_motion",
+            "name": "ENABLE MOTION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Can only be used if the controller is compatible with motion control.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_norawinput",
+            "name": "DISABLE RAW INPUT",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_controller_applet",
+            "name": "CONTROLLER APPLET",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "The screen that appears in multiplayer games to select the connected controllers. Off unless turned on, as in RetroBat.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "eglantine_frame_gen",
+            "name": "FRAME GENERATION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "description": "Generates intermediate frames for smoother motion. Requires Vulkan.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen"
+            }
+          },
+          {
+            "id": "eglantine_frame_gen_type",
+            "name": "FRAME GENERATION TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "choices": [
+              {
+                "name": "LOSSLESS SCALING (LSFG)",
+                "value": "0"
+              },
+              {
+                "name": "OPTICAL FLOW (BUILT-IN)",
+                "value": "1"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen_type"
+            }
+          },
+          {
+            "id": "eglantine_frame_gen_multiplier",
+            "name": "FRAME GENERATION MULTIPLIER",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "choices": [
+              {
+                "name": "2x",
+                "value": "2"
+              },
+              {
+                "name": "3x",
+                "value": "3"
+              },
+              {
+                "name": "4x",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen_multiplier"
+            }
+          },
+          {
+            "id": "eglantine_frame_gen_target",
+            "name": "TARGET FRAME RATE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "choices": [
+              {
+                "name": "60 FPS",
+                "value": "60"
+              },
+              {
+                "name": "90 FPS",
+                "value": "90"
+              },
+              {
+                "name": "120 FPS",
+                "value": "120"
+              },
+              {
+                "name": "144 FPS",
+                "value": "144"
+              },
+              {
+                "name": "165 FPS",
+                "value": "165"
+              },
+              {
+                "name": "240 FPS",
+                "value": "240"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen_target_rate"
+            }
+          },
+          {
+            "id": "eglantine_dlss",
+            "name": "NVIDIA DLSS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "UPSCALING",
+            "description": "NVIDIA DLSS on GeForce RTX cards in place of a game's DLSS or anti-aliasing. Needs NVIDIA's DLSS files, which the emulator can download.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "nvidia_dlss"
+            }
+          },
+          {
+            "id": "eglantine_dlss_quality",
+            "name": "NVIDIA DLSS QUALITY",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "UPSCALING",
+            "choices": [
+              {
+                "name": "PERFORMANCE",
+                "value": "0"
+              },
+              {
+                "name": "BALANCED",
+                "value": "1"
+              },
+              {
+                "name": "QUALITY",
+                "value": "2"
+              },
+              {
+                "name": "DLAA",
+                "value": "3"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "nvidia_dlss_quality"
+            }
+          },
+          {
+            "id": "eglantine_mkw_30fps",
+            "name": "MARIO KART WORLD: 30 FPS MODE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Forces the game's native 30 FPS mode at normal game speed.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "mkw_30fps"
+            }
+          },
+          {
+            "id": "eglantine_mkw_dynamic_fps",
+            "name": "MARIO KART WORLD: DYNAMIC FPS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Experimental. Adjusts between 30 and 60 FPS at normal game speed.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "mkw_dynamic_fps"
+            }
+          },
+          {
+            "id": "eglantine_hyrule_30fps",
+            "name": "HYRULE WARRIORS AOI: 30 FPS MODE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Always 30 FPS at normal game speed. Takes precedence over dynamic FPS.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hyrule_30fps"
+            }
+          },
+          {
+            "id": "eglantine_hyrule_dynamic_fps",
+            "name": "HYRULE WARRIORS AOI: DYNAMIC FPS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Experimental. Drops to 30 FPS while the game runs below about 50 FPS.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hyrule_dynamic_fps"
+            }
           }
         ]
       },
@@ -627,6 +1554,10 @@
               {
                 "name": "FORCE 16/10",
                 "value": "3"
+              },
+              {
+                "name": "FORCE 32/9",
+                "value": "5"
               },
               {
                 "name": "STRETCH",
@@ -830,6 +1761,10 @@
               {
                 "name": "Snapdragon Game Super Resolution EdgeDir",
                 "value": "14"
+              },
+              {
+                "name": "AMD FSR 1, softer sharpening",
+                "value": "15"
               }
             ],
             "ini": {
@@ -977,6 +1912,1326 @@
               "file": "user/config/qt-config.ini",
               "section": "System",
               "key": "language_index"
+            }
+          },
+          {
+            "id": "lichii_region",
+            "name": "REGION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "description": "Force the region of the system.",
+            "choices": [
+              {
+                "name": "JAPAN",
+                "value": "0"
+              },
+              {
+                "name": "USA",
+                "value": "1"
+              },
+              {
+                "name": "EUROPE",
+                "value": "2"
+              },
+              {
+                "name": "AUSTRALIA",
+                "value": "3"
+              },
+              {
+                "name": "CHINA",
+                "value": "4"
+              },
+              {
+                "name": "KOREA",
+                "value": "5"
+              },
+              {
+                "name": "TAIWAN",
+                "value": "6"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "region_index"
+            }
+          },
+          {
+            "id": "lichii_memory",
+            "name": "RAM SIZE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "4GB (Default)",
+                "value": "0"
+              },
+              {
+                "name": "6GB (Unsafe)",
+                "value": "1"
+              },
+              {
+                "name": "8GB (Unsafe)",
+                "value": "2"
+              },
+              {
+                "name": "10GB (Unsafe)",
+                "value": "3"
+              },
+              {
+                "name": "12GB (Unsafe)",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Core",
+              "key": "memory_layout_mode"
+            }
+          },
+          {
+            "id": "lichii_cpu_accuracy",
+            "name": "CPU ACCURACY",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "description": "Leave AUTO as default except the game requires specific setting.",
+            "choices": [
+              {
+                "name": "ACCURATE",
+                "value": "1"
+              },
+              {
+                "name": "UNSAFE",
+                "value": "2"
+              },
+              {
+                "name": "PARANOID",
+                "value": "3"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Cpu",
+              "key": "cpu_accuracy"
+            }
+          },
+          {
+            "id": "lichii_multicore",
+            "name": "MULTICORE CPU EMULATION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Core",
+              "key": "use_multi_core"
+            }
+          },
+          {
+            "id": "lichii_speed_limit",
+            "name": "SET SPEED LIMIT",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "100%",
+                "value": "100",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "100"
+                  }
+                ]
+              },
+              {
+                "name": "50%",
+                "value": "50",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "50"
+                  }
+                ]
+              },
+              {
+                "name": "66%",
+                "value": "66",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "66"
+                  }
+                ]
+              },
+              {
+                "name": "83%",
+                "value": "83",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "83"
+                  }
+                ]
+              },
+              {
+                "name": "110%",
+                "value": "110",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "110"
+                  }
+                ]
+              },
+              {
+                "name": "150%",
+                "value": "150",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "true"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "150"
+                  }
+                ]
+              },
+              {
+                "name": "NO LIMIT",
+                "value": "none",
+                "set": [
+                  {
+                    "section": "Core",
+                    "key": "use_speed_limit",
+                    "value": "false"
+                  },
+                  {
+                    "section": "Core",
+                    "key": "speed_limit",
+                    "value": "100"
+                  }
+                ]
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Core",
+              "key": "speed_limit"
+            }
+          },
+          {
+            "id": "lichii_astc_recompression",
+            "name": "ASTC RECOMPRESSION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "description": "For games using ASTC textures, switch to medium when using 6GB VRAM GPU and low when using 4GB-2GB VRAM GPU.",
+            "choices": [
+              {
+                "name": "UNCOMPRESSED (best quality)",
+                "value": "0"
+              },
+              {
+                "name": "MEDIUM QUALITY",
+                "value": "2"
+              },
+              {
+                "name": "LOW QUALITY",
+                "value": "1"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "astc_recompression"
+            }
+          },
+          {
+            "id": "lichii_fsr_sharpening",
+            "name": "FSR SHARPNESS (RCAS)",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VISUAL RENDERING",
+            "description": "Sharpening of the AMD FSR upscaler used in place of a game's DLSS, and of the AMD FSR 1 and SGSR scaling filters.",
+            "choices": [
+              {
+                "name": "0% (OFF)",
+                "value": "0"
+              },
+              {
+                "name": "10%",
+                "value": "10"
+              },
+              {
+                "name": "25% (default)",
+                "value": "25"
+              },
+              {
+                "name": "50%",
+                "value": "50"
+              },
+              {
+                "name": "75%",
+                "value": "75"
+              },
+              {
+                "name": "100%",
+                "value": "100"
+              },
+              {
+                "name": "150%",
+                "value": "150"
+              },
+              {
+                "name": "200%",
+                "value": "200"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "fsr_sharpening_slider"
+            }
+          },
+          {
+            "id": "lichii_audio_channels",
+            "name": "AUDIO CHANNELS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "AUDIO",
+            "choices": [
+              {
+                "name": "STEREO",
+                "value": "1"
+              },
+              {
+                "name": "SURROUND",
+                "value": "2"
+              },
+              {
+                "name": "MONO",
+                "value": "0"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "System",
+              "key": "sound_index"
+            }
+          },
+          {
+            "id": "lichii_audio_backend",
+            "name": "AUDIO",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "DRIVERS",
+            "choices": [
+              {
+                "name": "CUBEB",
+                "value": "1"
+              },
+              {
+                "name": "SDL3",
+                "value": "2"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Audio",
+              "key": "output_engine"
+            }
+          },
+          {
+            "id": "lichii_player1_type",
+            "name": "PLAYER 1 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_player2_type",
+            "name": "PLAYER 2 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_player3_type",
+            "name": "PLAYER 3 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_player4_type",
+            "name": "PLAYER 4 CONTROLLER TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Sets the player controller type.",
+            "choices": [
+              {
+                "name": "PRO CONTROLLER",
+                "value": "0"
+              },
+              {
+                "name": "DUAL JOYCON",
+                "value": "1"
+              },
+              {
+                "name": "LEFT JOYCON",
+                "value": "2"
+              },
+              {
+                "name": "RIGHT JOYCON",
+                "value": "3"
+              },
+              {
+                "name": "HANDHELD",
+                "value": "4"
+              },
+              {
+                "name": "GAMECUBE",
+                "value": "5"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_invert_buttons",
+            "name": "INVERT FACE BUTTONS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Invert A/B and X/Y buttons.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_deadzone",
+            "name": "ANALOG DEADZONE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Ignore analog stick movement below this threshold.",
+            "choices": [
+              {
+                "name": "0%",
+                "value": "0"
+              },
+              {
+                "name": "5%",
+                "value": "5"
+              },
+              {
+                "name": "10%",
+                "value": "10"
+              },
+              {
+                "name": "15%",
+                "value": "15"
+              },
+              {
+                "name": "20%",
+                "value": "20"
+              },
+              {
+                "name": "25%",
+                "value": "25"
+              },
+              {
+                "name": "30%",
+                "value": "30"
+              },
+              {
+                "name": "35%",
+                "value": "35"
+              },
+              {
+                "name": "40%",
+                "value": "40"
+              },
+              {
+                "name": "45%",
+                "value": "45"
+              },
+              {
+                "name": "50%",
+                "value": "50"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_range",
+            "name": "ANALOG RANGE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "choices": [
+              {
+                "name": "50%",
+                "value": "50"
+              },
+              {
+                "name": "60%",
+                "value": "60"
+              },
+              {
+                "name": "70%",
+                "value": "70"
+              },
+              {
+                "name": "80%",
+                "value": "80"
+              },
+              {
+                "name": "90%",
+                "value": "90"
+              },
+              {
+                "name": "100%",
+                "value": "100"
+              },
+              {
+                "name": "110%",
+                "value": "110"
+              },
+              {
+                "name": "120%",
+                "value": "120"
+              },
+              {
+                "name": "130%",
+                "value": "130"
+              },
+              {
+                "name": "140%",
+                "value": "140"
+              },
+              {
+                "name": "150%",
+                "value": "150"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_motion",
+            "name": "ENABLE MOTION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "Can only be used if the controller is compatible with motion control.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_norawinput",
+            "name": "DISABLE RAW INPUT",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_controller_applet",
+            "name": "CONTROLLER APPLET",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "description": "The screen that appears in multiplayer games to select the connected controllers. Off unless turned on, as in RetroBat.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "OFF",
+                "value": "0"
+              }
+            ],
+            "pads": true
+          },
+          {
+            "id": "lichii_frame_gen",
+            "name": "FRAME GENERATION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "description": "Generates intermediate frames for smoother motion. Requires Vulkan.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen"
+            }
+          },
+          {
+            "id": "lichii_frame_gen_type",
+            "name": "FRAME GENERATION TYPE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "choices": [
+              {
+                "name": "LOSSLESS SCALING (LSFG)",
+                "value": "0"
+              },
+              {
+                "name": "LICHII OPTICAL FLOW",
+                "value": "1"
+              },
+              {
+                "name": "NVIDIA DLSS FRAME GENERATION",
+                "value": "2"
+              },
+              {
+                "name": "FLYHIGH",
+                "value": "3"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen_type"
+            }
+          },
+          {
+            "id": "lichii_frame_gen_multiplier",
+            "name": "FRAME GENERATION MULTIPLIER",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "choices": [
+              {
+                "name": "2x",
+                "value": "2"
+              },
+              {
+                "name": "3x",
+                "value": "3"
+              },
+              {
+                "name": "4x",
+                "value": "4"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen_multiplier"
+            }
+          },
+          {
+            "id": "lichii_frame_gen_target",
+            "name": "TARGET FRAME RATE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "FRAME GENERATION",
+            "choices": [
+              {
+                "name": "60 FPS",
+                "value": "60"
+              },
+              {
+                "name": "90 FPS",
+                "value": "90"
+              },
+              {
+                "name": "120 FPS",
+                "value": "120"
+              },
+              {
+                "name": "144 FPS",
+                "value": "144"
+              },
+              {
+                "name": "165 FPS",
+                "value": "165"
+              },
+              {
+                "name": "240 FPS",
+                "value": "240"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "frame_gen_target_rate"
+            }
+          },
+          {
+            "id": "lichii_game_dlss",
+            "name": "USE THE GAME'S OWN DLSS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "UPSCALING",
+            "description": "Runs a Switch 2 game's own DLSS network in place of AMD FSR 3.1.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "game_dlss_network"
+            }
+          },
+          {
+            "id": "lichii_dlss",
+            "name": "NVIDIA DLSS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "UPSCALING",
+            "description": "NVIDIA DLSS on GeForce RTX cards in place of a game's DLSS. Needs NVIDIA's DLSS files, which the emulator can download.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "nvidia_dlss"
+            }
+          },
+          {
+            "id": "lichii_dlss_quality",
+            "name": "NVIDIA DLSS QUALITY",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "UPSCALING",
+            "choices": [
+              {
+                "name": "AUTOMATIC (game resolution)",
+                "value": "0"
+              },
+              {
+                "name": "NATIVE (DLAA)",
+                "value": "1"
+              },
+              {
+                "name": "QUALITY",
+                "value": "2"
+              },
+              {
+                "name": "BALANCED",
+                "value": "3"
+              },
+              {
+                "name": "PERFORMANCE",
+                "value": "4"
+              },
+              {
+                "name": "ULTRA PERFORMANCE",
+                "value": "5"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "nvidia_dlss_quality"
+            }
+          },
+          {
+            "id": "lichii_dlss_preset",
+            "name": "NVIDIA DLSS MODEL PRESET",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "UPSCALING",
+            "choices": [
+              {
+                "name": "M (DLSS 4.5)",
+                "value": "0"
+              },
+              {
+                "name": "NVIDIA DEFAULT",
+                "value": "1"
+              },
+              {
+                "name": "E (legacy CNN)",
+                "value": "2"
+              },
+              {
+                "name": "F (legacy CNN)",
+                "value": "3"
+              },
+              {
+                "name": "J (DLSS 4)",
+                "value": "4"
+              },
+              {
+                "name": "K (DLSS 4)",
+                "value": "5"
+              },
+              {
+                "name": "L (DLSS 4.5)",
+                "value": "6"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "nvidia_dlss_preset"
+            }
+          },
+          {
+            "id": "lichii_fsr4",
+            "name": "AMD FSR 4",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "UPSCALING",
+            "description": "AMD's FSR 4 in place of FSR 3.1 where FSR replaces a game's upscaler (AMD driver).",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "amd_fsr4"
+            }
+          },
+          {
+            "id": "lichii_hdr",
+            "name": "HDR OUTPUT",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "HDR",
+            "description": "HDR for games with an HDR mode. Requires Vulkan.",
+            "choices": [
+              {
+                "name": "OFF",
+                "value": "0"
+              },
+              {
+                "name": "ON",
+                "value": "1"
+              },
+              {
+                "name": "FOLLOW WINDOWS HDR",
+                "value": "2"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hdr_mode"
+            }
+          },
+          {
+            "id": "lichii_hdr_format",
+            "name": "HDR FORMAT",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "HDR",
+            "description": "Try scRGB if HDR shows banding.",
+            "choices": [
+              {
+                "name": "HDR10 (10-bit)",
+                "value": "0"
+              },
+              {
+                "name": "scRGB (16-bit float)",
+                "value": "1"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hdr_swapchain"
+            }
+          },
+          {
+            "id": "lichii_hdr_peak",
+            "name": "HDR PEAK LUMINANCE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "HDR",
+            "choices": [
+              {
+                "name": "MONITOR'S OWN",
+                "value": "0"
+              },
+              {
+                "name": "400 NITS",
+                "value": "400"
+              },
+              {
+                "name": "600 NITS",
+                "value": "600"
+              },
+              {
+                "name": "800 NITS",
+                "value": "800"
+              },
+              {
+                "name": "1000 NITS",
+                "value": "1000"
+              },
+              {
+                "name": "1500 NITS",
+                "value": "1500"
+              },
+              {
+                "name": "2000 NITS",
+                "value": "2000"
+              },
+              {
+                "name": "4000 NITS",
+                "value": "4000"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hdr_peak_luminance"
+            }
+          },
+          {
+            "id": "lichii_hdr_white",
+            "name": "HDR REFERENCE WHITE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "HDR",
+            "description": "Brightness of the game's HUD and menus while HDR is on.",
+            "choices": [
+              {
+                "name": "WINDOWS' SDR BRIGHTNESS",
+                "value": "0"
+              },
+              {
+                "name": "100 NITS",
+                "value": "100"
+              },
+              {
+                "name": "150 NITS",
+                "value": "150"
+              },
+              {
+                "name": "200 NITS",
+                "value": "200"
+              },
+              {
+                "name": "250 NITS",
+                "value": "250"
+              },
+              {
+                "name": "300 NITS",
+                "value": "300"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hdr_reference_white"
+            }
+          },
+          {
+            "id": "lichii_frame_rate_limit",
+            "name": "FRAME RATE LIMIT (SWITCH 2 VSYNC)",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "description": "Above 60 Hz most games run too fast; use it with a game patch that follows real time.",
+            "choices": [
+              {
+                "name": "30 HZ",
+                "value": "30"
+              },
+              {
+                "name": "60 HZ",
+                "value": "60"
+              },
+              {
+                "name": "90 HZ",
+                "value": "90"
+              },
+              {
+                "name": "120 HZ",
+                "value": "120"
+              },
+              {
+                "name": "144 HZ",
+                "value": "144"
+              },
+              {
+                "name": "240 HZ",
+                "value": "240"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "nx2_frame_rate_limit"
+            }
+          },
+          {
+            "id": "lichii_fps_limit",
+            "name": "FPS LIMIT",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "NO LIMIT",
+                "value": "0"
+              },
+              {
+                "name": "30 FPS",
+                "value": "30"
+              },
+              {
+                "name": "40 FPS",
+                "value": "40"
+              },
+              {
+                "name": "45 FPS",
+                "value": "45"
+              },
+              {
+                "name": "60 FPS",
+                "value": "60"
+              },
+              {
+                "name": "90 FPS",
+                "value": "90"
+              },
+              {
+                "name": "120 FPS",
+                "value": "120"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "fps_limit"
+            }
+          },
+          {
+            "id": "lichii_ocarina_fsr",
+            "name": "OCARINA OF TIME: FSR 3.1 UPSCALING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "ocarina_fsr"
+            }
+          },
+          {
+            "id": "lichii_oot_anti_aliasing",
+            "name": "OCARINA OF TIME: ANTI-ALIASING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "choices": [
+              {
+                "name": "GAME",
+                "value": "0"
+              },
+              {
+                "name": "NO SHARPENING",
+                "value": "1"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "oot_anti_aliasing"
+            }
+          },
+          {
+            "id": "lichii_mkw_30fps",
+            "name": "MARIO KART WORLD: 30 FPS MODE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Forces the game's native 30 FPS mode at normal game speed.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "mkw_30fps"
+            }
+          },
+          {
+            "id": "lichii_mkw_60fps",
+            "name": "MARIO KART WORLD: 60 FPS MODE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Forces the game's 60 FPS mode everywhere. Takes precedence over the 30 FPS mode.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "mkw_60fps"
+            }
+          },
+          {
+            "id": "lichii_mkw_60fps_fallback",
+            "name": "MARIO KART WORLD: DROP TO 30 FPS WHEN SLOW",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "With the 60 FPS mode: switch to 30 FPS at normal speed while 60 can't be held.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "mkw_60fps_fallback"
+            }
+          },
+          {
+            "id": "lichii_mkw_dynamic_fps",
+            "name": "MARIO KART WORLD: DYNAMIC FPS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Experimental. Adjusts between 30 and 60 FPS at normal game speed.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "mkw_dynamic_fps"
+            }
+          },
+          {
+            "id": "lichii_hyrule_30fps",
+            "name": "HYRULE WARRIORS AOI: 30 FPS MODE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Always 30 FPS at normal game speed. Takes precedence over dynamic FPS.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hyrule_30fps"
+            }
+          },
+          {
+            "id": "lichii_hyrule_dynamic_fps",
+            "name": "HYRULE WARRIORS AOI: DYNAMIC FPS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "GAME FIXES",
+            "description": "Experimental. Drops to 30 FPS while the game runs below about 50 FPS.",
+            "choices": [
+              {
+                "name": "ON",
+                "value": "true"
+              },
+              {
+                "name": "OFF",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "user/config/qt-config.ini",
+              "section": "Renderer",
+              "key": "hyrule_dynamic_fps"
             }
           }
         ]

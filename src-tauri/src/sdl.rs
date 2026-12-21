@@ -41,11 +41,12 @@ pub struct Sdl {
 
 /// How RetroBat sets SDL3 up before listing pads (its "RetroBat" profile),
 /// and which drivers to leave out for an emulator with an older SDL3.
-fn retrobat_hints(emulator_sdl: Option<(u32, u32)>) -> Vec<(&'static str, &'static str)> {
+/// Without raw input, SDL3's own defaults (RetroBat's "Sdl3Default").
+fn retrobat_hints(emulator_sdl: Option<(u32, u32)>, raw_input: bool) -> Vec<(&'static str, &'static str)> {
     let mut hints = vec![
         ("SDL_JOYSTICK_HIDAPI", "1"),
-        ("SDL_JOYSTICK_RAWINPUT", "1"),
-        ("SDL_JOYSTICK_ENHANCED_REPORTS", "0"),
+        ("SDL_JOYSTICK_RAWINPUT", if raw_input { "1" } else { "0" }),
+        ("SDL_JOYSTICK_ENHANCED_REPORTS", if raw_input { "0" } else { "1" }),
         ("SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS", "1"),
     ];
     // SDL 3.4 moved some pads to new drivers, which changes their GUID and
@@ -127,8 +128,8 @@ impl Sdl {
 
     /// The devices, listed the way RetroBat lists them for an emulator with
     /// this SDL3 version.
-    pub fn devices(&self, emulator_sdl: Option<(u32, u32)>) -> Vec<Device> {
-        for (k, v) in retrobat_hints(emulator_sdl) {
+    pub fn devices(&self, emulator_sdl: Option<(u32, u32)>, raw_input: bool) -> Vec<Device> {
+        for (k, v) in retrobat_hints(emulator_sdl, raw_input) {
             self.set_hint(k, v);
         }
         unsafe { self.list() }.unwrap_or_default()
@@ -274,10 +275,10 @@ mod tests {
 
     #[test]
     fn older_emulators_see_pads_the_sdl_3_2_way() {
-        let off = |v| retrobat_hints(v).iter().any(|(k, val)| *k == "SDL_JOYSTICK_HIDAPI_8BITDO" && *val == "0");
+        let off = |v| retrobat_hints(v, true).iter().any(|(k, val)| *k == "SDL_JOYSTICK_HIDAPI_8BITDO" && *val == "0");
         assert!(off(Some((3, 2))) && off(None));
         assert!(!off(Some((3, 4))));
-        assert!(retrobat_hints(Some((3, 4))).iter().any(|(k, _)| *k == "SDL_JOYSTICK_HIDAPI_GAMESIR"));
-        assert!(!retrobat_hints(Some((3, 5))).iter().any(|(k, _)| *k == "SDL_JOYSTICK_HIDAPI_GAMESIR"));
+        assert!(retrobat_hints(Some((3, 4)), true).iter().any(|(k, _)| *k == "SDL_JOYSTICK_HIDAPI_GAMESIR"));
+        assert!(!retrobat_hints(Some((3, 5)), true).iter().any(|(k, _)| *k == "SDL_JOYSTICK_HIDAPI_GAMESIR"));
     }
 }

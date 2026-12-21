@@ -45,7 +45,25 @@ pub struct EmulatorSetting {
     /// that aren't command-line arguments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ini: Option<IniTarget>,
+    /// Read by RUA's controller setup (dead zone, player type...) rather than
+    /// written anywhere itself; only the names in `PAD_OPTIONS`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pads: bool,
 }
+
+/// The options RUA's controller setup reads, after `<emulator id>_`.
+pub const PAD_OPTIONS: [&str; 10] = [
+    "player1_type",
+    "player2_type",
+    "player3_type",
+    "player4_type",
+    "invert_buttons",
+    "deadzone",
+    "range",
+    "motion",
+    "norawinput",
+    "controller_applet",
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,6 +73,20 @@ pub struct SettingChoice {
     /// Arguments added to the emulator's command line for this choice.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
+    /// Keys to set in the option's settings file for this choice, in place
+    /// of writing the value to its own key: for an option that is more than
+    /// one key (a speed limit is `use_speed_limit` and `speed_limit`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub set: Vec<IniValue>,
+}
+
+/// One key and its value in the option's settings file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IniValue {
+    pub section: String,
+    pub key: String,
+    pub value: String,
 }
 
 /// A key in an INI file inside the emulator's folder, such as Qt's
@@ -89,8 +121,8 @@ fn is_value(s: &str) -> bool {
 /// Checks an emulator's options. They end up in `es_features_<system>.cfg`, on its
 /// command line and in its settings files.
 pub fn validate(emulator_id: &str, settings: &[EmulatorSetting]) -> Result<(), ManifestError> {
-    if settings.len() > 48 {
-        return Err(bad("emulators.settings", "more than 48"));
+    if settings.len() > 64 {
+        return Err(bad("emulators.settings", "more than 64"));
     }
     let prefix = format!("{emulator_id}_");
     for (i, s) in settings.iter().enumerate() {
@@ -125,11 +157,23 @@ pub fn validate(emulator_id: &str, settings: &[EmulatorSetting]) -> Result<(), M
             {
                 return Err(bad("emulators.settings.args", &c.args.join(" ")));
             }
+            if c.set.len() > 8
+                || (!c.set.is_empty() && s.ini.is_none())
+                || c.set.iter().any(|v| !is_ini_name(&v.section) || !is_ini_name(&v.key) || !is_value(&v.value))
+            {
+                return Err(bad("emulators.settings.set", &format!("{} {}", s.id, c.value)));
+            }
         }
         if let Some(ini) = &s.ini {
             if !crate::manifest::is_safe_rel_path(&ini.file) || !is_ini_name(&ini.section) || !is_ini_name(&ini.key) {
                 return Err(bad("emulators.settings.ini", &format!("{} [{}] {}", ini.file, ini.section, ini.key)));
             }
+        }
+        if s.pads {
+            if !PAD_OPTIONS.contains(&rest) || s.ini.is_some() || s.choices.iter().any(|c| !c.args.is_empty()) {
+                return Err(bad("emulators.settings.pads", &s.id));
+            }
+            continue;
         }
         if s.ini.is_none() && s.choices.iter().all(|c| c.args.is_empty()) {
             return Err(bad("emulators.settings", &format!("{} does nothing", s.id)));
@@ -221,11 +265,13 @@ pub struct IniEdit {
     pub value: String,
 }
 
-/// What a game's options add: arguments, and keys to set.
+/// What a game's options add: arguments, keys to set, and the options for
+/// RUA's controller setup (by their name in `PAD_OPTIONS`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Applied {
     pub args: Vec<String>,
     pub ini: Vec<IniEdit>,
+    pub pads: HashMap<String, String>,
 }
 
 /// The game's choice for each option, else the system's; AUTO (unset, empty
@@ -247,14 +293,22 @@ pub fn resolve(
             .find(|v| !v.is_empty() && !v.eq_ignore_ascii_case("auto"))
             .and_then(|v| s.choices.iter().find(|c| c.value == v));
         let Some(choice) = pick else { continue };
+        if s.pads {
+            if let Some(name) = PAD_OPTIONS.iter().find(|n| s.id.ends_with(&format!("_{n}"))) {
+                out.pads.insert(name.to_string(), choice.value.clone());
+            }
+            continue;
+        }
         out.args.extend(choice.args.iter().cloned());
         if let Some(ini) = &s.ini {
-            out.ini.push(IniEdit {
-                file: emulator_dir.join(ini.file.replace('/', std::path::MAIN_SEPARATOR_STR)),
-                section: ini.section.clone(),
-                key: ini.key.clone(),
-                value: choice.value.clone(),
-            });
+            let file = emulator_dir.join(ini.file.replace('/', std::path::MAIN_SEPARATOR_STR));
+            if choice.set.is_empty() {
+                out.ini.push(IniEdit { file, section: ini.section.clone(), key: ini.key.clone(), value: choice.value.clone() });
+            } else {
+                for v in &choice.set {
+                    out.ini.push(IniEdit { file: file.clone(), section: v.section.clone(), key: v.key.clone(), value: v.value.clone() });
+                }
+            }
         }
     }
     out
@@ -282,7 +336,11 @@ mod tests {
             { "id": "kytyps5_hdr", "name": "HDR", "choices": [
                 { "name": "Off", "value": "0" }, { "name": "On", "value": "1", "args": ["--hdr"] } ] },
             { "id": "kytyps5_vsync", "name": "VSYNC", "ini": { "file": "user/config/qt-config.ini", "section": "Renderer", "key": "use_vsync" },
-              "choices": [ { "name": "Off", "value": "0" }, { "name": "On", "value": "2" } ] }
+              "choices": [ { "name": "Off", "value": "0" }, { "name": "On", "value": "2" } ] },
+            { "id": "kytyps5_speed", "name": "SPEED", "ini": { "file": "user/config/qt-config.ini", "section": "Core", "key": "speed_limit" },
+              "choices": [ { "name": "150%", "value": "150" },
+                           { "name": "No limit", "value": "none", "set": [ { "section": "Core", "key": "use_speed_limit", "value": "false" } ] } ] },
+            { "id": "kytyps5_deadzone", "name": "DEAD ZONE", "pads": true, "choices": [ { "name": "20%", "value": "20" } ] }
         ]))
         .unwrap()
     }
@@ -302,6 +360,12 @@ mod tests {
         let mut s = kyty();
         s[1].choices[1].args.clear();
         assert!(validate("kytyps5", &s).is_err(), "an option that does nothing");
+        let mut s = kyty();
+        s[4].id = "kytyps5_volume".into();
+        assert!(validate("kytyps5", &s).is_err(), "not an option the pad setup reads");
+        let mut s = kyty();
+        s[3].choices[1].set[0].value = "a b".into();
+        assert!(validate("kytyps5", &s).is_err());
     }
 
     #[test]
@@ -312,13 +376,17 @@ mod tests {
             ("ps5.kytyps5_hdr", "1"),
             ("ps5[\"Some Game.ps5\"].kytyps5_hdr", "auto"),
             ("ps5.kytyps5_vsync", "7"),
+            ("ps5.kytyps5_speed", "none"),
+            ("ps5.kytyps5_deadzone", "20"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .collect();
         let a = resolve(&kyty(), &saved, "ps5", r"C:\RetroBat\roms\ps5\Some Game.ps5", Path::new(r"C:\emu"));
         assert_eq!(a.args, ["--screen-width", "1920", "--screen-height", "1080", "--hdr"]);
-        assert!(a.ini.is_empty(), "7 isn't one of the choices");
+        assert_eq!(a.ini.len(), 1, "7 isn't one of the choices");
+        assert_eq!((a.ini[0].key.as_str(), a.ini[0].value.as_str()), ("use_speed_limit", "false"), "a choice's own keys");
+        assert_eq!(a.pads.get("deadzone").map(String::as_str), Some("20"));
 
         let other = resolve(&kyty(), &saved, "ps5", r"C:\RetroBat\roms\ps5\Other.ps5\", Path::new(r"C:\emu"));
         assert_eq!(other.args, ["--screen-width", "1280", "--screen-height", "720", "--hdr"]);
