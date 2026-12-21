@@ -104,6 +104,15 @@ pub fn bios_status(retrobat_root: String, manifest_json: String) -> Result<crate
     Ok(crate::bios::status(&RetroBatPaths::new(retrobat_root), &manifest))
 }
 
+/// Opens RUA's GitHub page in the default browser. The address is fixed here,
+/// so the UI can't open anything else.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn open_project_page() -> Result<(), String> {
+    let url = format!("https://github.com/{}", crate::selfupdate::REPO);
+    std::process::Command::new("explorer.exe").arg(url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Opens one of the add-on's bios folders in Explorer, making it first.
 #[cfg_attr(feature = "tauri-app", tauri::command)]
 pub fn open_bios_folder(retrobat_root: String, manifest_json: String, folder: String) -> Result<(), String> {

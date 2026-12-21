@@ -29,7 +29,7 @@ html, body { height: 100%; }
 body {
   margin: 0;
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: 176px 1fr;
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
@@ -58,7 +58,7 @@ input { font: inherit; color: inherit; }
 }
 /* the README's RetroBat Unofficial Add-ons wordmark */
 .logo { justify-content: center; }
-.logo img.wordmark { display: block; width: 100%; max-width: 168px; height: auto; }
+.logo img.wordmark { display: block; width: 100%; max-width: 84px; height: auto; }
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
 
@@ -98,6 +98,7 @@ input { font: inherit; color: inherit; }
   padding-top: 12px;
 }
 
+.chip-status[hidden] { display: none; }
 .chip-status {
   display: flex;
   align-items: center;

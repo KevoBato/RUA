@@ -168,6 +168,7 @@ pub fn run() {
             commands::app_version,
             commands::bios_status,
             commands::open_bios_folder,
+            commands::open_project_page,
             load_catalog,
             check_app_update,
             apply_app_update,

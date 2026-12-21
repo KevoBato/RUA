@@ -365,6 +365,9 @@ To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
 The logos are trademarks of Nintendo and Sony and are only used to name the
 systems. RUA isn't made or endorsed by either.
 
+The sidebar's GitHub link uses GitHub's mark from Octicons (`mark-github`,
+MIT licence), only to link to RUA's GitHub page.
+
 ## Checked, and not yet
 
 - 0.1.4, tested in RetroBat 8.4.1 (RUIWORK): updating Switch 2 and
