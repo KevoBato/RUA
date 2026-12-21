@@ -15,7 +15,7 @@
 <sub>Opens the newest release: grab <code>RUA-portable-&lt;version&gt;.zip</code> and unzip it into your RetroBat folder.<br>
 Portable, nothing to install, and from 0.1.2 on RUA updates itself.</sub>
 
-[Using RUA](#using-rua) · [The add-ons](#the-add-ons) · [Keys and firmware](#keys-and-firmware) · [Building](#building) · [Checked, and not yet](#checked-and-not-yet)
+[Screenshots](#screenshots) · [Using RUA](#using-rua) · [The add-ons](#the-add-ons) · [Keys and firmware](#keys-and-firmware) · [Building](#building) · [Checked, and not yet](#checked-and-not-yet)
 
 </div>
 
@@ -35,6 +35,16 @@ RetroBat expects, and updates and uninstalls them.
 > RUA is a pre-release: tested in RetroBat 8.4.1, not yet with real keys,
 > firmware and games. RUA never ships BIOS, firmware, keys or games; you supply
 > your own.
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/rua-home.png" alt="RUA's Home page: the featured add-on and the emulator add-ons" width="860">
+</p>
+
+| Catalog | An add-on's page | Library |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/rua-catalog.png" alt="The Catalog: search, filters and every add-on" width="280"> | <img src="assets/screenshots/rua-switch2.png" alt="The Switch 2 add-on: install, update and what it needs" width="280"> | <img src="assets/screenshots/rua-library.png" alt="The Library: installed add-ons and their emulator versions" width="280"> |
 
 ## Using RUA
 
