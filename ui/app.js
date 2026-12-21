@@ -303,11 +303,11 @@ function back() {
 
 const SYSTEM_ART = {
   // Nintendo red
-  switch: { logo: true, bg: "radial-gradient(120% 70% at 50% 38%, #ff2a36 0%, #e60012 38%, #8c000b 78%, #3d0006 100%)" },
+  switch: { logo: true, tint: ["#e60012", "#ff4d3a"], bg: "radial-gradient(120% 70% at 50% 38%, #ff2a36 0%, #e60012 38%, #8c000b 78%, #3d0006 100%)" },
   // the console's charcoal, with a red glow
-  switch2: { logo: true, bg: "radial-gradient(110% 65% at 50% 38%, #4a4d55 0%, #2a2c31 42%, #141518 80%, #0a0a0c 100%), #141518", glow: "#e6001240" },
+  switch2: { logo: true, tint: ["#e60012", "#5b5f6b"], bg: "radial-gradient(110% 65% at 50% 38%, #4a4d55 0%, #2a2c31 42%, #141518 80%, #0a0a0c 100%), #141518", glow: "#e6001240" },
   // PlayStation blue
-  ps5: { logo: true, bg: "radial-gradient(120% 70% at 50% 38%, #2f8fff 0%, #0070d1 36%, #003791 74%, #00133a 100%)" },
+  ps5: { logo: true, tint: ["#0070d1", "#2f8fff"], bg: "radial-gradient(120% 70% at 50% 38%, #2f8fff 0%, #0070d1 36%, #003791 74%, #00133a 100%)" },
 };
 
 function artMark(m, backdrop) {
@@ -342,6 +342,7 @@ function art(m, { name = true, backdrop = false } = {}) {
     artMark(m, backdrop),
     name && el("div", { class: "art-name" }, m.name));
   if (own?.glow) node.style.setProperty("--glow", own.glow);
+  node.style.setProperty("--tint", own ? own.tint[0] : `hsl(${h} 75% 50%)`);
   return node;
 }
 
@@ -970,6 +971,28 @@ function render() {
     addon: () => addonPage(r),
   }[r.page] || homePage;
   mainEl.replaceChildren(...page().flat(Infinity).filter(Boolean));
+  paintBackdrop(r);
+  // fade a page in when it's a new page, not on every redraw of the same one
+  const key = r.page === "addon" ? `addon:${r.id}` : r.page;
+  if (key !== lastPageKey) {
+    lastPageKey = key;
+    mainEl.classList.remove("enter");
+    void mainEl.offsetWidth;
+    mainEl.classList.add("enter");
+  }
+}
+
+let lastPageKey = null;
+
+// The window's glows: orange, violet and teal, or an add-on's own colours on
+// its page.
+function paintBackdrop(r) {
+  const m = r.page === "addon" ? state.manifests.find((x) => x.id === r.id) : null;
+  const tint = m && SYSTEM_ART[m.retrobat.systemId]?.tint;
+  const root = document.documentElement.style;
+  root.setProperty("--glow-a", tint ? tint[0] : "#ff8a2b");
+  root.setProperty("--glow-b", tint ? tint[1] : "#7c3aed");
+  root.setProperty("--glow-c", tint ? tint[0] : "#14b8a6");
 }
 
 // Sidebar footer buttons get their icons once
