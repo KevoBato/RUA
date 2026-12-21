@@ -304,6 +304,15 @@ what it has.
 
 ## Checked, and not yet
 
+- 0.1.3, tested in RetroBat 8.4.1 (RUIWORK) with real keys and firmware
+  22.1.0 and real games. RUA copied the keys and firmware into Eden and
+  Ryujinx (238 firmware files each). Pokémon Violet (`.xci`) boots in Eden,
+  started from EmulationStation, and in Ryujinx. Mario Kart World as an
+  unpacked `.sw2` folder plays in Eglantine, started from EmulationStation, and
+  reaches its title screen in Lichii. The Switch 2 and PS5 options show in
+  EmulationStation's advanced system options; choices made there reached the
+  emulators (Eglantine's `qt-config.ini`, KytyPS5's command line). PS5 was
+  installed and launched with a stand-in game only, as no PS5 dump was at hand.
 - Switch, tested in RetroBat 8.4.1 (RUIWORK): installed Eden v0.2.1 and
   Ryujinx 1.4.0 from their official sites in 13 seconds, keeping RetroBat's
   `emulators\eden\user` and `Configure Ryujinx.bat`. With stand-in key and
