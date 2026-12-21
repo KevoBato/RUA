@@ -236,6 +236,27 @@ input { font: inherit; color: inherit; }
   white-space: nowrap;
   overflow: hidden;
 }
+.art .art-logo {
+  /* the system's official logo, drawn white whatever its own colours */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 70%;
+  height: 30%;
+  transform: translate(-50%, -62%);
+  object-fit: contain;
+  filter: brightness(0) invert(1) drop-shadow(0 6px 18px #0006);
+  pointer-events: none;
+  user-select: none;
+}
+/* systems with their own colours: a soft sheen instead of the grid, a dark
+   foot so the name reads, and Switch 2's red glow */
+.art.themed::before {
+  background:
+    radial-gradient(90% 55% at 50% 100%, var(--glow, transparent), transparent 70%),
+    linear-gradient(180deg, #ffffff1a 0%, transparent 35%, transparent 62%, #00000073 100%);
+}
+.art.themed.backdrop::before { background: linear-gradient(180deg, #ffffff12, transparent 50%); }
 .art .art-name {
   position: absolute;
   left: 12px;
@@ -261,6 +282,7 @@ input { font: inherit; color: inherit; }
 }
 .hero > .backdrop { position: absolute; inset: 0; }
 .hero > .backdrop .art-system { font-size: 150px; top: 6%; left: 38%; text-align: left; color: #ffffff17; }
+.hero > .backdrop .art-logo { top: 50%; left: auto; right: 5%; width: 36%; height: 56%; transform: translateY(-50%); object-position: center; filter: brightness(0) invert(1) drop-shadow(0 8px 28px #0008); }
 .hero::after {
   content: "";
   position: absolute;
@@ -410,6 +432,7 @@ input { font: inherit; color: inherit; }
 }
 .detail-hero > .backdrop { position: absolute; inset: 0; z-index: 0; }
 .detail-hero > .backdrop .art-system { font-size: 180px; top: 2%; text-align: right; right: 4%; left: auto; color: #ffffff14; }
+.detail-hero > .backdrop .art-logo { top: 50%; left: auto; right: 4%; width: 36%; height: 60%; transform: translateY(-50%); object-position: right center; opacity: .12; filter: brightness(0) invert(1); }
 .detail-hero::after {
   content: "";
   position: absolute;
@@ -523,6 +546,8 @@ input { font: inherit; color: inherit; }
   .detail-body { grid-template-columns: 1fr; }
   .hero-poster { display: none; }
   .detail-head .hero-poster { display: block; }
+  /* no room beside the text: the Home logo goes faint behind it */
+  .hero > .backdrop .art-logo { right: 4%; width: 46%; height: 60%; opacity: .14; filter: brightness(0) invert(1); }
 }
 
 /* Emulators an add-on brings */

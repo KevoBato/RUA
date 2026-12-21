@@ -350,6 +350,21 @@ when it's new or changed. The firmware folder is mirrored as the emulators' own
 removed. While a bios folder is empty RUA changes nothing, so an emulator keeps
 what it has.
 
+## System logos
+
+The posters and backdrops show each system's logo from `ui/logos/<system>.svg`
+(the add-on's `systemId`), drawn in white and centred on the system's own
+colours. A system without an entry shows its name on generated colours instead.
+To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
+`ui/app.js`.
+
+- `switch.svg`, `switch2.svg`: from RetroBat's Carbon theme (es-theme-carbon,
+  by f.caruso, based on Carbon by Rookervik and simple by Nils Bonenberger).
+- `ps5.svg`: `ps5-w.svg` from Team PixN's Carbon-PixN theme (GPL-3.0).
+
+The logos are trademarks of Nintendo and Sony and are only used to name the
+systems. RUA isn't made or endorsed by either.
+
 ## Checked, and not yet
 
 - 0.1.4, tested in RetroBat 8.4.1 (RUIWORK): updating Switch 2 and

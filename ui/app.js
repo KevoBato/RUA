@@ -1,6 +1,6 @@
 // RUA UI. Pages: Home, Catalog, Library, Updates, Settings and one page per
-// add-on. Data comes from the Rust core (commands.rs); nothing here writes to
-// disk yet, installs are previewed only.
+// add-on. Data comes from the Rust core (commands.rs, lib.rs). The UI never
+// writes files itself: installs, uninstalls and updates are Rust commands.
 //
 // Manifest text is only ever set with textContent, never as HTML. The only
 // innerHTML is the fixed SVG icons below.
@@ -295,8 +295,31 @@ function back() {
 }
 
 // ---------------------------------------------------------------- generated art
-// Add-ons have no cover art yet: each gets a colour from its id, its system
-// name as a big watermark, and its name on the poster.
+// Systems with art of their own get their official logo (ui/logos, taken
+// from RetroBat themes) centred on their own colours. Any other add-on gets a
+// colour from its id and its system id as a big watermark.
+
+const SYSTEM_ART = {
+  // Nintendo red
+  switch: { logo: true, bg: "radial-gradient(120% 70% at 50% 38%, #ff2a36 0%, #e60012 38%, #8c000b 78%, #3d0006 100%)" },
+  // the console's charcoal, with a red glow
+  switch2: { logo: true, bg: "radial-gradient(110% 65% at 50% 38%, #4a4d55 0%, #2a2c31 42%, #141518 80%, #0a0a0c 100%), #141518", glow: "#e6001240" },
+  // PlayStation blue
+  ps5: { logo: true, bg: "radial-gradient(120% 70% at 50% 38%, #2f8fff 0%, #0070d1 36%, #003791 74%, #00133a 100%)" },
+};
+
+function artMark(m, backdrop) {
+  const id = m.retrobat.systemId;
+  const text = () => el("div", {
+    class: "art-system",
+    // fit the system name on one line of a poster (about 140px wide)
+    style: backdrop ? null : { fontSize: `${Math.min(46, Math.floor(220 / Math.max(id.length, 1)))}px` },
+  }, id);
+  if (!SYSTEM_ART[id]?.logo) return text();
+  const img = el("img", { class: "art-logo", src: `logos/${id}.svg`, alt: "", draggable: false });
+  img.addEventListener("error", () => img.replaceWith(text()), { once: true });
+  return img;
+}
 
 function hue(id) {
   let h = 0;
@@ -305,19 +328,19 @@ function hue(id) {
 }
 
 function art(m, { name = true, backdrop = false } = {}) {
+  const own = SYSTEM_ART[m.retrobat.systemId];
   const h = hue(m.id);
-  return el("div", {
-    class: backdrop ? "art backdrop" : "art",
+  const node = el("div", {
+    class: (backdrop ? "art backdrop" : "art") + (own ? " themed" : ""),
     style: {
-      background: `linear-gradient(155deg, hsl(${h} 70% 38%), hsl(${(h + 45) % 360} 75% 16%) 70%, hsl(${(h + 70) % 360} 60% 9%))`,
+      background: own ? own.bg
+        : `linear-gradient(155deg, hsl(${h} 70% 38%), hsl(${(h + 45) % 360} 75% 16%) 70%, hsl(${(h + 70) % 360} 60% 9%))`,
     },
   },
-    el("div", {
-      class: "art-system",
-      // fit the system name on one line of a poster (about 140px wide)
-      style: backdrop ? null : { fontSize: `${Math.min(46, Math.floor(220 / Math.max(m.retrobat.systemId.length, 1)))}px` },
-    }, m.retrobat.systemId),
+    artMark(m, backdrop),
     name && el("div", { class: "art-name" }, m.name));
+  if (own?.glow) node.style.setProperty("--glow", own.glow);
+  return node;
 }
 
 // ---------------------------------------------------------------- RetroBat folder
@@ -388,8 +411,7 @@ function homePage() {
   const out = [];
 
   if (featured) {
-    const poster = art(featured);
-    poster.classList.add("hero-poster");
+    // the system's logo shows big on the right of the backdrop, no poster
     out.push(el("section", { class: "hero" },
       art(featured, { name: false, backdrop: true }),
       el("div", { class: "hero-body" },
@@ -402,8 +424,7 @@ function homePage() {
           el("button", {
             class: "btn big", type: "button",
             on: { click: () => go({ page: "addon", id: featured.id, tab: "overview" }) },
-          }, "Details"))),
-      poster));
+          }, "Details")))));
   }
 
   if (!state.retrobatOk) {
