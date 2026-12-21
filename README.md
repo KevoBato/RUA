@@ -352,13 +352,16 @@ what it has.
 
 ## Checked, and not yet
 
-- Per-system files and controllers, tested in RUIWORK: updating Switch 2 and
+- 0.1.4, tested in RetroBat 8.4.1 (RUIWORK): updating Switch 2 and
   reinstalling PS5 wrote `es_systems_switch2.cfg`, `es_systems_ps5.cfg` and
   their `es_features_*.cfg`, and EmulationStation loaded both systems from
-  them. Mario Kart World started from EmulationStation went through the new
-  command to Eglantine, and RUA wrote RetroBat's shortcuts into its
-  `qt-config.ini` (Exit = Minus + Plus). Not yet tested with a pad connected:
-  the controller entries and the exit hotkey are covered by unit tests only.
+  them. With an Xbox One S pad over Bluetooth, Mario Kart World started from
+  EmulationStation got the pad as player 1 (RetroBat's Eden layout) and
+  drove, and Select + Start went straight back to EmulationStation. Options picked for
+  the system (no speed limit, FSR sharpness, DLSS quality) reached Eglantine's
+  `qt-config.ini` while a game's own choices stayed. Not yet tested: every
+  button in game, the new control options with a pad, Lichii's
+  new options, and KytyPS5's Select + Start (no PS5 dump at hand).
 - 0.1.3, tested in RetroBat 8.4.1 (RUIWORK) with real keys and firmware
   22.1.0 and real games. RUA copied the keys and firmware into Eden and
   Ryujinx (238 firmware files each). Pokémon Violet (`.xci`) boots in Eden,
