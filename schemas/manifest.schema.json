@@ -323,10 +323,18 @@
                 },
                 "description": "Top-level files or folders in emulatorDir that aren't the emulator's own (RetroBat's Configure Ryujinx.bat) and stay through updates and uninstalls."
               },
+              "controllers": {
+                "enum": ["eden"],
+                "description": "How RUA sets up the player's pads in the emulator before each game, as RetroBat does for its own: eden for the Eden family (Eglantine, Lichii), with RetroBat's Select + Start exit shortcut. Needs dataDir user."
+              },
+              "exitHotkey": {
+                "type": "boolean",
+                "description": "RUA closes the emulator when a pad holds Select + Start, RetroBat's exit hotkey, for an emulator without such a shortcut of its own."
+              },
               "settings": {
                 "type": "array",
                 "maxItems": 48,
-                "description": "The emulator's options in EmulationStation, for systems of RUA's own: written to es_features_rua.cfg and applied by RUA before each game.",
+                "description": "The emulator's options in EmulationStation, for systems of RUA's own: written to es_features_<system>.cfg and applied by RUA before each game.",
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
@@ -427,7 +435,7 @@
         "builtinSystem": {
           "type": "boolean",
           "default": false,
-          "description": "The add-on fills one of RetroBat's own systems (such as switch): RUA puts the emulators where RetroBat expects them and RetroBat runs them. No es_systems_rua.cfg entry or launch table."
+          "description": "The add-on fills one of RetroBat's own systems (such as switch): RUA puts the emulators where RetroBat expects them and RetroBat runs them. No es_systems file or launch table of RUA's."
         }
       }
     },

@@ -72,8 +72,8 @@ pub fn plan_backup(
             backup: backup_root.join(format!("{system}.json")),
         },
         sidecar: BackupItem {
-            source: paths.sidecar_systems_cfg(),
-            backup: backup_root.join("es_systems_rua.cfg"),
+            source: paths.system_cfg(system),
+            backup: backup_root.join(format!("es_systems_{system}.cfg")),
         },
     }
 }

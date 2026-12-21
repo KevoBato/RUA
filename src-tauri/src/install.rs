@@ -1,7 +1,8 @@
 //! Installing an add-on into RetroBat: for each emulator, find the release,
 //! download it, check its SHA-256, unzip it next to RetroBat and swap it in,
 //! keeping the emulator's own data folder; then write the system's launch
-//! table, `es_systems_rua.cfg` and RUA's record of what is installed.
+//! table, its `es_systems_<system>.cfg` and `es_features_<system>.cfg`, and
+//! RUA's record of what is installed.
 //!
 //! Everything happens inside the RetroBat root (`user\rua\downloads`,
 //! `user\rua\tmp`, `user\rua\backups`), so the swaps are renames on one drive.
@@ -15,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-use crate::generator::{generate_launch_table, generate_sidecar_systems_cfg, GeneratorError};
+use crate::generator::{generate_launch_table, generate_system_cfg, GeneratorError};
 use crate::manifest::{AddonManifest, EmulatorSpec, SourceSpec};
 use crate::retrobat::RetroBatPaths;
 
@@ -526,25 +527,47 @@ fn write_atomic(path: &Path, contents: &str) -> Result<(), InstallError> {
     fs::rename(&tmp, path).map_err(io_err("couldn't write", path))
 }
 
-/// Writes RUA's record and, from it, every installed add-on's launch table
-/// and the one `es_systems_rua.cfg`.
+/// Writes an EmulationStation file of RUA's, never over one it didn't write.
+fn write_es_file(path: &Path, contents: &str) -> Result<(), InstallError> {
+    if path.exists() && !crate::retrobat::is_rua_file(path) {
+        return Err(InstallError::Invalid(format!(
+            "{} is already there and isn't RUA's: RUA won't replace it",
+            path.display()
+        )));
+    }
+    write_atomic(path, contents)
+}
+
+/// Writes RUA's record and, from it, every installed add-on's launch table,
+/// `es_systems_<system>.cfg` and `es_features_<system>.cfg`. RUA's files for
+/// systems no longer installed are removed.
 pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Result<(), InstallError> {
-    let manifests: Vec<AddonManifest> = state.addons.iter().map(|a| a.manifest.clone()).collect();
-    for m in manifests.iter().filter(|m| !m.retrobat.builtin_system) {
-        write_atomic(&paths.launch_table(&m.retrobat.system_id), &generate_launch_table(m)?)?;
+    let mut keep: Vec<PathBuf> = Vec::new();
+    for a in &state.addons {
+        let m = &a.manifest;
+        let Some(system_xml) = generate_system_cfg(m)? else {
+            continue;
+        };
+        let system = &m.retrobat.system_id;
+        write_atomic(&paths.launch_table(system), &generate_launch_table(m)?)?;
+        let cfg = paths.system_cfg(system);
+        write_es_file(&cfg, &system_xml)?;
+        keep.push(cfg);
+        if let Some(xml) = crate::settings::features_cfg(m) {
+            let features = paths.features_cfg(system);
+            write_es_file(&features, &xml)?;
+            keep.push(features);
+        }
     }
-    let features = paths.sidecar_features_cfg();
-    match crate::settings::features_cfg(&manifests) {
-        Some(xml) => write_atomic(&features, &xml)?,
-        None if features.exists() => fs::remove_file(&features).map_err(io_err("couldn't remove", &features))?,
-        None => {}
-    }
-    let sidecar = paths.sidecar_systems_cfg();
-    if manifests.iter().any(|m| !m.retrobat.builtin_system) {
-        write_atomic(&sidecar, &generate_sidecar_systems_cfg(&manifests)?)?;
-    } else if sidecar.exists() {
-        // No systems of RUA's own left: ES goes back to RetroBat's alone
-        fs::remove_file(&sidecar).map_err(io_err("couldn't remove", &sidecar))?;
+    // What's left of uninstalled systems: ES goes back to RetroBat's own
+    if let Ok(dir) = fs::read_dir(paths.es_dir()) {
+        for f in dir.flatten().map(|e| e.path()) {
+            let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+            let ours = (name.starts_with("es_systems_") || name.starts_with("es_features_")) && name.ends_with(".cfg");
+            if ours && !keep.contains(&f) && crate::retrobat::is_rua_file(&f) {
+                fs::remove_file(&f).map_err(io_err("couldn't remove", &f))?;
+            }
+        }
     }
     write_atomic(
         &installed_state_path(paths),
@@ -1047,7 +1070,7 @@ mod tests {
     fn uninstalling_retrobats_switch_leaves_retrobats_files() {
         let paths = fake_root("uninstall-switch");
         let m = record(&paths, include_str!("../../manifests/switch.manifest.json"));
-        assert!(!paths.sidecar_systems_cfg().exists(), "no system of RUA's own");
+        assert!(!paths.system_cfg("switch").exists(), "no system of RUA's own");
         let eden = paths.rel("emulators/eden");
         let ryu = paths.rel("emulators/ryujinx");
         fs::create_dir_all(eden.join("user").join("nand")).unwrap();
@@ -1072,7 +1095,9 @@ mod tests {
     fn uninstalling_switch2_removes_its_system() {
         let paths = fake_root("uninstall-switch2");
         let m = record(&paths, include_str!("../../manifests/switch2.manifest.json"));
-        assert!(paths.sidecar_systems_cfg().exists() && paths.launch_table("switch2").exists());
+        assert!(paths.system_cfg("switch2").exists() && paths.features_cfg("switch2").exists() && paths.launch_table("switch2").exists());
+        // Another build's file of the same kind is left alone
+        fs::write(paths.system_cfg("ps5"), "<systemList><system><name>ps5</name></system></systemList>").unwrap();
         let egl = paths.rel("emulators/eglantine");
         fs::create_dir_all(egl.join("user").join("keys")).unwrap();
         fs::write(egl.join("eglantine.exe"), "").unwrap();
@@ -1081,7 +1106,9 @@ mod tests {
 
         uninstall_addon(&paths, &m.id, true).unwrap();
         assert!(!egl.exists(), "program and data gone");
-        assert!(!paths.sidecar_systems_cfg().exists() && !paths.launch_table("switch2").exists());
+        assert!(!paths.system_cfg("switch2").exists() && !paths.features_cfg("switch2").exists() && !paths.launch_table("switch2").exists());
+        assert!(paths.system_cfg("ps5").exists(), "not RUA's");
+        assert!(paths.builtin_system_names().contains(&"ps5".to_string()));
         assert!(paths.rel("roms/switch2").join("game.xci").exists(), "games stay");
         fs::remove_dir_all(&paths.root).ok();
     }

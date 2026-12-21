@@ -31,6 +31,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 ed25519-dalek = "2"
 # Which programs are running from the RetroBat folder
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+# Controllers: RetroBat's own SDL3.dll, loaded when a game starts
+libloading = "0.8"
 tauri = { version = "2", optional = true , features = [] }
 # Folder picker for the RetroBat folder
 tauri-plugin-dialog = { version = "2", optional = true }

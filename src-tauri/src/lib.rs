@@ -2,7 +2,9 @@
 pub mod bios;
 pub mod catalog;
 pub mod commands;
+pub mod controls;
 pub mod generator;
+pub mod ini;
 pub mod install;
 pub mod launch;
 pub mod manifest;
@@ -10,6 +12,7 @@ pub mod portable;
 pub mod retrobat;
 pub mod rollback;
 pub mod running;
+pub mod sdl;
 pub mod settings;
 pub mod selfupdate;
 pub mod trust;
@@ -156,7 +159,7 @@ pub fn run() {
             commands::startup_retrobat_root,
             commands::validate_manifest_json,
             commands::detect_retrobat_install,
-            commands::preview_sidecar_cfg,
+            commands::preview_system_cfg,
             commands::preview_install_plan,
             commands::check_preflight,
             commands::installed_addons,

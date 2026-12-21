@@ -1,5 +1,5 @@
 
-use crate::generator::{generate_addon_install_plan, generate_sidecar_systems_cfg, InstallPlan};
+use crate::generator::{generate_addon_install_plan, generate_system_cfg, InstallPlan};
 use crate::manifest::AddonManifest;
 use crate::retrobat::RetroBatPaths;
 use crate::verifier::{check_requirements, PreflightReport};
@@ -59,12 +59,13 @@ pub fn detect_retrobat_install(path: String) -> bool {
     RetroBatPaths::is_valid_install(p)
 }
 
-/// Generates a preview of `es_systems_rua.cfg` from a JSON array of manifests.
+/// What RUA writes as an add-on's `es_systems_<system>.cfg` (empty for one
+/// that fills a system of RetroBat's).
 #[cfg_attr(feature = "tauri-app", tauri::command)]
-pub fn preview_sidecar_cfg(manifests_json: String) -> Result<String, String> {
-    let manifests: Vec<AddonManifest> =
-        serde_json::from_str(&manifests_json).map_err(|e| format!("invalid manifests JSON: {e}"))?;
-    generate_sidecar_systems_cfg(&manifests).map_err(|e| e.to_string())
+pub fn preview_system_cfg(manifest_json: String) -> Result<String, String> {
+    let manifest: AddonManifest =
+        serde_json::from_str(&manifest_json).map_err(|e| format!("invalid manifest JSON: {e}"))?;
+    generate_system_cfg(&manifest).map(Option::unwrap_or_default).map_err(|e| e.to_string())
 }
 
 /// Returns an auditable install plan without modifying the filesystem.

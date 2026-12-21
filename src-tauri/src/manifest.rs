@@ -137,7 +137,19 @@ pub struct EmulatorSpec {
     /// `settings.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<crate::settings::EmulatorSetting>,
+    /// How RUA sets up the player's pads in the emulator before each game,
+    /// as RetroBat does for its own: `eden` for the Eden family (Eglantine,
+    /// Lichii), which also gets RetroBat's Select + Start exit shortcut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controllers: Option<String>,
+    /// RUA closes the emulator when a pad holds Select + Start, RetroBat's
+    /// exit hotkey, for an emulator that has no such shortcut of its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exit_hotkey: bool,
 }
+
+/// The controller setups RUA knows (see `controls.rs`).
+pub const CONTROLLER_STYLES: [&str; 1] = ["eden"];
 
 /// One set of files kept in RetroBat's `bios` folder and copied into an
 /// emulator's own folder, where it reads them.
@@ -242,7 +254,7 @@ pub struct Requirements {
 
 impl AddonManifest {
     /// Mirrors `schemas/manifest.schema.json`. Every value checked here ends up
-    /// in a path, in `es_systems_rua.cfg` or in a `.bat` wrapper, so anything
+    /// in a path, in an `es_systems_<system>.cfg`, so anything
     /// that could leave the RetroBat root or break out of a quote is refused.
     pub fn validate(&self) -> Result<(), ManifestError> {
         let bad = |field: &'static str, value: &str| ManifestError::InvalidField {
@@ -301,7 +313,7 @@ impl AddonManifest {
 }
 
 impl EmulatorSpec {
-    /// Every value here ends up in a path, in `es_systems_rua.cfg` or on the
+    /// Every value here ends up in a path, in an `es_systems_<system>.cfg` or on the
     /// emulator's command line.
     pub fn validate(&self) -> Result<(), ManifestError> {
         let bad = |field: &'static str, value: &str| ManifestError::InvalidField {
@@ -361,6 +373,12 @@ impl EmulatorSpec {
             b.validate()?;
         }
         crate::settings::validate(&self.id, &self.settings)?;
+        if let Some(style) = &self.controllers {
+            // Eden-family settings live in the portable `user` folder
+            if !CONTROLLER_STYLES.contains(&style.as_str()) || self.data_dir.as_deref() != Some("user") {
+                return Err(bad("emulators.controllers", style));
+            }
+        }
         Ok(())
     }
 }

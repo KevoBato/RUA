@@ -1,7 +1,10 @@
-//! `RUA.exe --launch <system> <emulator> <game>`: what EmulationStation runs
-//! for a game in an add-on system (see `generator::launch_command`). It looks
-//! the emulator up in the system's launch table, `user\rua\launch\<system>.json`,
-//! starts it with the game and waits, so ES knows when the game has ended.
+//! `RUA.exe --launch -system <system> -emulator <emulator> <players> -rom <game>`:
+//! what EmulationStation runs for a game in an add-on system (see
+//! `generator::launch_command`), laid out like RetroBat's own emulatorLauncher
+//! command. It looks the emulator up in the system's launch table,
+//! `user\rua\launch\<system>.json`, sets up the players' pads and the game's
+//! options, starts it with the game and waits, so ES knows when the game has
+//! ended.
 //!
 //! The table is a file on disk, so everything in it is checked again here as
 //! strictly as the manifest it came from.
@@ -45,11 +48,20 @@ pub struct LaunchEntry {
     /// Its options in EmulationStation, applied before each game.
     #[serde(default)]
     pub settings: Vec<crate::settings::EmulatorSetting>,
+    /// What people see (`Eglantine`): its exit shortcut is named after it.
+    #[serde(default)]
+    pub name: String,
+    /// How its pads are set up (`eden`), see `controls.rs`.
+    #[serde(default)]
+    pub controllers: Option<String>,
+    /// RUA closes it on Select + Start.
+    #[serde(default)]
+    pub exit_hotkey: bool,
 }
 
 #[derive(Debug, Error)]
 pub enum LaunchError {
-    #[error("usage: RUA.exe --launch <system> [<emulator>] <game>")]
+    #[error("usage: RUA.exe --launch -system <system> [-emulator <emulator>] [<ES players>] -rom <game>")]
     Usage,
     #[error("RUA.exe isn't in a RetroBat's emulators\\rua folder, and RUA_RETROBAT isn't set")]
     NoRetroBat,
@@ -82,6 +94,33 @@ pub struct Launch {
     pub bios: Vec<BiosCopy>,
     /// Keys set in the emulator's settings files from the game's options.
     pub ini: Vec<crate::settings::IniEdit>,
+    /// The players' pads to set up, when the emulator has a setup of RUA's
+    /// and the player hasn't turned RetroBat's automatic setup off.
+    pub pads: Option<PadSetup>,
+    /// RetroBat's SDL3.dll, for the pads and the exit hotkey.
+    pub sdl_dll: PathBuf,
+    pub exit_hotkey: bool,
+}
+
+/// The pads to write into an emulator's settings before the game.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PadSetup {
+    pub style: String,
+    pub players: Vec<crate::controls::EsPlayer>,
+    /// The emulator's settings file.
+    pub config: PathBuf,
+    /// Its name, for its own exit shortcut.
+    pub app: String,
+}
+
+/// What ES passes after `--launch`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LaunchArgs {
+    pub system: String,
+    /// Empty for the default.
+    pub emulator: String,
+    pub rom: String,
+    pub players: Vec<crate::controls::EsPlayer>,
 }
 
 /// A [`BiosFiles`] rule with its folders resolved.
@@ -92,14 +131,29 @@ pub struct BiosCopy {
     pub rule: BiosFiles,
 }
 
-/// The arguments after `--launch`: system, emulator (may be left out or
-/// empty: the default) and game.
-pub fn parse_args(args: &[String]) -> Result<(String, String, String), LaunchError> {
-    match args {
-        [system, rom] => Ok((system.clone(), String::new(), rom.clone())),
-        [system, emulator, rom] => Ok((system.clone(), emulator.clone(), rom.clone())),
-        _ => Err(LaunchError::Usage),
+/// The arguments after `--launch`: `-system`, `-emulator` (may be left out or
+/// empty: the default), ES's `-pN...` players and `-rom`, the game (the rest
+/// of the line, in case a path arrives in pieces).
+pub fn parse_args(args: &[String]) -> Result<LaunchArgs, LaunchError> {
+    let mut out = LaunchArgs { players: crate::controls::parse_players(args), ..Default::default() };
+    let value = |i: usize| args.get(i + 1).filter(|v| !v.starts_with('-') || v.len() == 1).cloned();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-system" => out.system = value(i).unwrap_or_default(),
+            "-emulator" => out.emulator = value(i).unwrap_or_default(),
+            "-rom" => {
+                out.rom = args[i + 1..].join(" ");
+                break;
+            }
+            _ => {}
+        }
+        i += 1;
     }
+    if out.system.is_empty() || out.rom.is_empty() {
+        return Err(LaunchError::Usage);
+    }
+    Ok(out)
 }
 
 /// The file to give the emulator for `rom`. A game can be an unpacked folder,
@@ -134,7 +188,8 @@ pub fn game_file(rom: &str) -> String {
 
 /// Works out what to run for `rom` with `emulator` (the default when empty
 /// or not in the table, such as an emulator an update removed).
-pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -> Result<Launch, LaunchError> {
+pub fn resolve(paths: &RetroBatPaths, launch: &LaunchArgs) -> Result<Launch, LaunchError> {
+    let (system, emulator, rom) = (launch.system.as_str(), launch.emulator.as_str(), launch.rom.as_str());
     if !is_system_id(system) {
         return Err(LaunchError::BadSystem(system.to_string()));
     }
@@ -187,14 +242,29 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
         return Err(unsafe_("args", &entry.args.join(" ")));
     }
 
+    if entry.controllers.as_deref().is_some_and(|c| !crate::manifest::CONTROLLER_STYLES.contains(&c)) {
+        return Err(unsafe_("controllers", entry.controllers.as_deref().unwrap_or("")));
+    }
+
     let working_dir = paths.rel(&entry.emulator_dir);
+    let saved = crate::settings::read_es_settings(&paths.es_settings_cfg());
     // The player's options for this game, else for the system
     let options = if entry.settings.is_empty() {
         crate::settings::Applied::default()
     } else {
-        let saved = crate::settings::read_es_settings(&paths.es_settings_cfg());
         crate::settings::resolve(&entry.settings, &saved, system, rom, &working_dir)
     };
+    let game_key = crate::settings::game_config_name(system, rom);
+    let pads = entry
+        .controllers
+        .clone()
+        .filter(|_| !crate::controls::auto_controllers_off(&saved, system, &game_key))
+        .map(|style| PadSetup {
+            config: crate::controls::eden_config(&working_dir),
+            style,
+            players: launch.players.clone(),
+            app: if entry.name.is_empty() { entry.id.clone() } else { entry.name.clone() },
+        });
     Ok(Launch {
         emulator_id: entry.id.clone(),
         program: working_dir.join(&entry.executable),
@@ -214,6 +284,9 @@ pub fn resolve(paths: &RetroBatPaths, system: &str, emulator: &str, rom: &str) -
             .map(|p| paths.rel(&p))
             .collect(),
         bios: bios_copies(paths, &entry.emulator_dir, &entry.bios_files),
+        pads,
+        sdl_dll: paths.root.join("emulationstation").join("SDL3.dll"),
+        exit_hotkey: entry.exit_hotkey,
     })
 }
 
@@ -258,12 +331,64 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
             reason: e.to_string(),
         })?;
     }
-    let status = Command::new(&launch.program)
+    if let Some(setup) = &launch.pads {
+        set_up_pads(launch, setup);
+    }
+    let mut child = Command::new(&launch.program)
         .args(&launch.args)
         .current_dir(&launch.working_dir)
-        .status()
+        // As RetroBat starts Eden: SDL reads pads through raw input
+        .env("SDL_JOYSTICK_RAWINPUT", "1")
+        .spawn()
         .map_err(start)?;
+    if launch.exit_hotkey {
+        watch_exit_hotkey(&launch.sdl_dll, &mut child);
+    }
+    let status = child.wait().map_err(start)?;
     Ok(status.code().unwrap_or(1))
+}
+
+/// Writes the players' pads into the emulator's settings, and its RetroBat
+/// shortcuts. With no pads seen (or RetroBat's SDL3 missing), the emulator
+/// keeps the pads it has.
+fn set_up_pads(launch: &Launch, setup: &PadSetup) {
+    let version = crate::sdl::emulator_sdl_version(&launch.program);
+    let devices = crate::sdl::Sdl::load(&launch.sdl_dll).map(|sdl| sdl.devices(version)).unwrap_or_default();
+    let pads = crate::controls::match_players(&setup.players, &devices);
+    let mut ini = crate::ini::Ini::load(&setup.config);
+    match setup.style.as_str() {
+        "eden" => {
+            if !devices.is_empty() {
+                crate::controls::eden_controls(&mut ini, &pads, &devices);
+            }
+            crate::controls::eden_shortcuts(&mut ini, &setup.app);
+        }
+        _ => return,
+    }
+    let _ = ini.save(&setup.config);
+}
+
+/// Closes the game on RetroBat's exit hotkey (Select + Start), for an emulator
+/// without a shortcut of its own: asks its windows to close, then ends it if
+/// it's still there after a few seconds.
+fn watch_exit_hotkey(dll: &std::path::Path, child: &mut std::process::Child) {
+    let Some(sdl) = crate::sdl::Sdl::load(dll) else {
+        return;
+    };
+    let pid = child.id();
+    let cell = std::cell::RefCell::new(&mut *child);
+    let hit = sdl.wait_for_exit_hotkey(&|| matches!(cell.borrow_mut().try_wait(), Ok(Some(_))));
+    drop(sdl);
+    if hit {
+        crate::running::close_windows_of(pid);
+        for _ in 0..30 {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let _ = child.kill();
+    }
 }
 
 /// Brings `copy.to` up to date with the matching files in `copy.from`: copies
@@ -366,7 +491,7 @@ pub fn run_from_env() -> i32 {
     };
     let paths = RetroBatPaths::new(root);
     let result = parse_args(&args)
-        .and_then(|(system, emulator, rom)| resolve(&paths, &system, &emulator, &rom))
+        .and_then(|a| resolve(&paths, &a))
         .and_then(|launch| run(&launch));
     match result {
         Ok(code) => code,
@@ -393,6 +518,10 @@ fn log_error(paths: &RetroBatPaths, args: &[String], err: &LaunchError) {
 mod tests {
     use super::*;
 
+    fn la(system: &str, emulator: &str, rom: &str) -> LaunchArgs {
+        LaunchArgs { system: system.into(), emulator: emulator.into(), rom: rom.into(), players: Vec::new() }
+    }
+
     fn fake_retrobat(tag: &str, table: &str) -> RetroBatPaths {
         let root = std::env::temp_dir().join(format!("rua-launch-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -416,14 +545,14 @@ mod tests {
     fn picks_the_emulator_es_asked_for() {
         let paths = fake_retrobat("pick", TABLE);
         let rom = r"C:\RetroBat\roms\switch2\Some Game.xci";
-        let l = resolve(&paths, "switch2", "lichii", rom).unwrap();
+        let l = resolve(&paths, &la("switch2", "lichii", rom)).unwrap();
         assert_eq!(l.emulator_id, "lichii");
         assert_eq!(l.program, paths.rel("emulators/lichii/lichii.exe"));
         assert_eq!(l.args, ["-f", "-g", rom]);
         assert_eq!(l.working_dir, paths.rel("emulators/lichii"));
         assert_eq!(l.data_dir, Some(paths.rel("emulators/lichii/user")));
         assert_eq!(l.data_subdirs, [paths.rel("emulators/lichii/user/config")]);
-        assert_eq!(resolve(&paths, "switch2", "eglantine", "g.xci").unwrap().data_dir, None);
+        assert_eq!(resolve(&paths, &la("switch2", "eglantine", "g.xci")).unwrap().data_dir, None);
         fs::remove_dir_all(&paths.root).ok();
     }
 
@@ -431,7 +560,7 @@ mod tests {
     fn falls_back_to_the_default() {
         let paths = fake_retrobat("default", TABLE);
         for asked in ["", "removed-emu", "eglantine"] {
-            assert_eq!(resolve(&paths, "switch2", asked, "g.xci").unwrap().emulator_id, "eglantine", "{asked}");
+            assert_eq!(resolve(&paths, &la("switch2", asked, "g.xci")).unwrap().emulator_id, "eglantine", "{asked}");
         }
         fs::remove_dir_all(&paths.root).ok();
     }
@@ -439,15 +568,15 @@ mod tests {
     #[test]
     fn refuses_an_edited_table_that_leaves_retrobat() {
         let paths = fake_retrobat("unsafe", &TABLE.replace("emulators/lichii\"", "emulators/../../Windows\""));
-        assert!(matches!(resolve(&paths, "switch2", "lichii", "g.xci"), Err(LaunchError::Unsafe { .. })));
-        assert!(matches!(resolve(&paths, "..\\x", "lichii", "g.xci"), Err(LaunchError::BadSystem(_))));
+        assert!(matches!(resolve(&paths, &la("switch2", "lichii", "g.xci")), Err(LaunchError::Unsafe { .. })));
+        assert!(matches!(resolve(&paths, &la("..\\x", "lichii", "g.xci")), Err(LaunchError::BadSystem(_))));
         fs::remove_dir_all(&paths.root).ok();
     }
 
     #[test]
     fn says_when_the_emulator_is_not_installed() {
         let paths = fake_retrobat("missing", TABLE);
-        let l = resolve(&paths, "switch2", "lichii", "g.xci").unwrap();
+        let l = resolve(&paths, &la("switch2", "lichii", "g.xci")).unwrap();
         assert!(matches!(run(&l), Err(LaunchError::Missing(_))));
         fs::remove_dir_all(&paths.root).ok();
     }
@@ -537,22 +666,31 @@ mod tests {
         let table = TABLE.replace(r#""dataSubdirs": ["config"] }"#, r#""dataSubdirs": ["config"],
           "biosFiles": [{ "from": "bios/switch2", "files": ["prod.keys"], "to": "user/keys" }] }"#);
         let paths = fake_retrobat("rules", &table);
-        let l = resolve(&paths, "switch2", "lichii", "g.xci").unwrap();
+        let l = resolve(&paths, &la("switch2", "lichii", "g.xci")).unwrap();
         assert_eq!(l.bios.len(), 1);
         assert_eq!(l.bios[0].from, paths.rel("bios/switch2"));
         assert_eq!(l.bios[0].to, paths.rel("emulators/lichii/user/keys"));
         let evil = table.replace(r#""to": "user/keys""#, r#""to": "../../../Windows""#);
         let paths = fake_retrobat("rules-evil", &evil);
-        assert!(matches!(resolve(&paths, "switch2", "lichii", "g.xci"), Err(LaunchError::Unsafe { .. })));
+        assert!(matches!(resolve(&paths, &la("switch2", "lichii", "g.xci")), Err(LaunchError::Unsafe { .. })));
         fs::remove_dir_all(&paths.root).ok();
     }
 
     #[test]
     fn reads_es_arguments() {
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        assert_eq!(parse_args(&s(&["switch2", "lichii", "g.xci"])).unwrap().1, "lichii");
-        assert_eq!(parse_args(&s(&["switch2", "g.xci"])).unwrap().1, "");
-        assert!(parse_args(&s(&["switch2"])).is_err());
+        let a = parse_args(&s(&[
+            "-system", "switch2", "-emulator", "lichii", "-p1index", "0", "-p1guid", "0300abcd", "-p1path", r"\\?\HID#1",
+            "-p1name", "Pad", "-p1nbbuttons", "11", "-rom", r"C:\roms\switch2\My Game.sw2",
+        ]))
+        .unwrap();
+        assert_eq!((a.system.as_str(), a.emulator.as_str()), ("switch2", "lichii"));
+        assert_eq!(a.rom, r"C:\roms\switch2\My Game.sw2");
+        assert_eq!((a.players.len(), a.players[0].name.as_str()), (1, "Pad"));
+        // An empty %EMULATOR%, and a path that arrived in pieces
+        let a = parse_args(&s(&["-system", "switch2", "-emulator", "-rom", r"C:\My", "Game.xci"])).unwrap();
+        assert_eq!((a.emulator.as_str(), a.rom.as_str()), ("", r"C:\My Game.xci"));
+        assert!(parse_args(&s(&["-system", "switch2"])).is_err());
     }
 
     #[test]

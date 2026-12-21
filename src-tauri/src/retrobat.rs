@@ -3,7 +3,16 @@ use std::path::{Path, PathBuf};
 
 use crate::manifest::{AddonManifest, EmulatorSpec};
 
-// The sidecar `<system>` XML is rendered (and escaped) in generator.rs.
+// The `<system>` XML is rendered (and escaped) in generator.rs.
+
+/// The first line of every file RUA writes for EmulationStation, so it never
+/// replaces or removes one it didn't write (another build's es_systems_ps5.cfg).
+pub const RUA_MARKER: &str = "<!-- Written by RUA (RetroBat Unofficial Add-ons).";
+
+/// Whether RUA wrote this EmulationStation file.
+pub fn is_rua_file(path: &Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| t.contains(RUA_MARKER))
+}
 
 /// Key update-safe paths inside a RetroBat 8.x installation.
 #[derive(Debug, Clone)]
@@ -16,21 +25,26 @@ impl RetroBatPaths {
         Self { root: root.into() }
     }
 
-    pub fn sidecar_systems_cfg(&self) -> PathBuf {
-        self.root
-            .join("emulationstation")
-            .join(".emulationstation")
-            .join("es_systems_rua.cfg")
+    /// EmulationStation's settings folder, `emulationstation\.emulationstation`.
+    pub fn es_dir(&self) -> PathBuf {
+        self.root.join("emulationstation").join(".emulationstation")
     }
 
-    /// RUA's emulator options for EmulationStation, next to the sidecar.
-    pub fn sidecar_features_cfg(&self) -> PathBuf {
-        self.root.join("emulationstation").join(".emulationstation").join("es_features_rua.cfg")
+    /// An add-on system's own file, `es_systems_<system>.cfg`, the way RetroBat
+    /// and its builds add systems next to `es_systems.cfg`.
+    pub fn system_cfg(&self, system_id: &str) -> PathBuf {
+        self.es_dir().join(format!("es_systems_{system_id}.cfg"))
+    }
+
+    /// The options of an add-on system's emulators, `es_features_<system>.cfg`,
+    /// which EmulationStation loads next to its own `es_features.cfg`.
+    pub fn features_cfg(&self, system_id: &str) -> PathBuf {
+        self.es_dir().join(format!("es_features_{system_id}.cfg"))
     }
 
     /// Where EmulationStation saves the options picked in its menus.
     pub fn es_settings_cfg(&self) -> PathBuf {
-        self.root.join("emulationstation").join(".emulationstation").join("es_settings.cfg")
+        self.es_dir().join("es_settings.cfg")
     }
 
     pub fn user_rua_dir(&self) -> PathBuf {
@@ -57,20 +71,37 @@ impl RetroBatPaths {
         self.launch_dir().join(format!("{system_id}.json"))
     }
 
-    /// RetroBat's own es_systems.cfg (the sidecar sits next to it).
+    /// RetroBat's own es_systems.cfg.
     pub fn builtin_systems_cfg(&self) -> PathBuf {
-        self.root.join("emulationstation").join(".emulationstation").join("es_systems.cfg")
+        self.es_dir().join("es_systems.cfg")
     }
 
-    /// The system names RetroBat itself defines. An add-on must not reuse one:
-    /// its sidecar entry would replace RetroBat's own system.
+    /// The systems this RetroBat already has: its own `es_systems.cfg` and
+    /// every `es_systems_*.cfg` RUA didn't write (its own extras, or a build's
+    /// such as PixN's). An add-on must not reuse one of these names.
     pub fn builtin_system_names(&self) -> Vec<String> {
-        let Ok(xml) = std::fs::read_to_string(self.builtin_systems_cfg()) else {
-            return Vec::new();
-        };
-        xml.split("<name>")
-            .skip(1)
-            .filter_map(|rest| rest.split_once("</name>").map(|(name, _)| name.trim().to_string()))
+        let mut files = vec![self.builtin_systems_cfg()];
+        if let Ok(dir) = std::fs::read_dir(self.es_dir()) {
+            let mut extra: Vec<PathBuf> = dir
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+                    name.starts_with("es_systems_") && name.ends_with(".cfg") && !is_rua_file(p)
+                })
+                .collect();
+            extra.sort();
+            files.extend(extra);
+        }
+        files
+            .iter()
+            .filter_map(|f| std::fs::read_to_string(f).ok())
+            .flat_map(|xml| {
+                xml.split("<name>")
+                    .skip(1)
+                    .filter_map(|rest| rest.split_once("</name>").map(|(name, _)| name.trim().to_string()))
+                    .collect::<Vec<_>>()
+            })
             .collect()
     }
 

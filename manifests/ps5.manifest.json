@@ -27,6 +27,7 @@
         },
         "emulatorDir": "emulators/kytyps5",
         "executable": "kyty_emulator.exe",
+        "exitHotkey": true,
         "args": [
           "--game",
           "{rom}",

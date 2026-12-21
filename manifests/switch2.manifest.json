@@ -33,6 +33,7 @@
         },
         "emulatorDir": "emulators/eglantine",
         "executable": "eglantine.exe",
+        "controllers": "eden",
         "args": [
           "-f",
           "-g",
@@ -512,6 +513,7 @@
         },
         "emulatorDir": "emulators/lichii",
         "executable": "lichii.exe",
+        "controllers": "eden",
         "args": [
           "-f",
           "-g",

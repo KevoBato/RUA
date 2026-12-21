@@ -21,6 +21,7 @@
             ],
             "emulatorDir": "emulators/kytyps5",
             "executable": "kyty_emulator.exe",
+            "exitHotkey": true,
             "id": "kytyps5",
             "keep": [
               "_SaveData",
@@ -815,6 +816,7 @@
                 "to": "user/nand/system/Contents/registered"
               }
             ],
+            "controllers": "eden",
             "dataDir": "user",
             "dataSubdirs": [
               "config"
@@ -1294,6 +1296,7 @@
                 "to": "user/nand/system/Contents/registered"
               }
             ],
+            "controllers": "eden",
             "dataDir": "user",
             "dataSubdirs": [
               "config"
@@ -1770,5 +1773,5 @@
     }
   ],
   "schema": 2,
-  "sequence": 6
+  "sequence": 7
 }

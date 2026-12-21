@@ -4,7 +4,7 @@
 //! RetroBat's emulatorLauncher applies them. For RUA's systems:
 //!
 //! - an add-on lists each emulator's options (`settings` in its manifest);
-//! - RUA writes them to `emulationstation\.emulationstation\es_features_rua.cfg`,
+//! - RUA writes them to `emulationstation\.emulationstation\es_features_<system>.cfg`,
 //!   which ES loads next to its own (any `es_features_*.cfg` there), so they
 //!   show in a system's and a game's advanced options;
 //! - ES saves what the player picks in `es_settings.cfg`, as
@@ -86,7 +86,7 @@ fn is_value(s: &str) -> bool {
     !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+'))
 }
 
-/// Checks an emulator's options. They end up in `es_features_rua.cfg`, on its
+/// Checks an emulator's options. They end up in `es_features_<system>.cfg`, on its
 /// command line and in its settings files.
 pub fn validate(emulator_id: &str, settings: &[EmulatorSetting]) -> Result<(), ManifestError> {
     if settings.len() > 48 {
@@ -138,23 +138,23 @@ pub fn validate(emulator_id: &str, settings: &[EmulatorSetting]) -> Result<(), M
     Ok(())
 }
 
-/// `es_features_rua.cfg` for the add-ons with systems of their own, or None
-/// when none of their emulators has options.
-pub fn features_cfg(manifests: &[AddonManifest]) -> Option<String> {
-    let emulators: Vec<_> = manifests
-        .iter()
-        .filter(|m| !m.retrobat.builtin_system)
-        .flat_map(|m| &m.retrobat.emulators)
-        .filter(|e| !e.settings.is_empty())
-        .collect();
+/// `es_features_<system>.cfg` for an add-on with a system of its own, or None
+/// when none of its emulators has options.
+pub fn features_cfg(manifest: &AddonManifest) -> Option<String> {
+    if manifest.retrobat.builtin_system {
+        return None;
+    }
+    let emulators: Vec<_> = manifest.retrobat.emulators.iter().filter(|e| !e.settings.is_empty()).collect();
     if emulators.is_empty() {
         return None;
     }
-    let mut out = String::from(
+    let mut out = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-         <!-- Written by RUA (RetroBat Unofficial Add-ons): the options of the\n     \
-         emulators in its systems. RUA rewrites it on every install, update and\n     \
-         uninstall; RetroBat's own es_features.cfg is never edited. -->\n<features>\n",
+         {} The options of {}'s emulators: RUA rewrites it on every\n     \
+         install and update, and removes it when the add-on is uninstalled.\n     \
+         RetroBat's own es_features.cfg is never edited. -->\n<features>\n",
+        crate::retrobat::RUA_MARKER,
+        escape_xml(&manifest.name)
     );
     for e in emulators {
         out += &format!("  <emulator name=\"{}\">\n", escape_xml(&e.id));
@@ -264,44 +264,10 @@ pub fn resolve(
 /// everything else in the file as it is; makes the file or section if
 /// missing.
 pub fn set_ini(path: &Path, section: &str, key: &str, value: &str) -> std::io::Result<()> {
-    let text = fs::read_to_string(path).unwrap_or_default();
-    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-    let header = format!("[{section}]");
-    let wanted = [(format!("{key}\\default"), "false".to_string()), (key.to_string(), value.to_string())];
-
-    let start = lines.iter().position(|l| l.trim().eq_ignore_ascii_case(&header));
-    let start = match start {
-        Some(i) => i,
-        None => {
-            if lines.last().is_some_and(|l| !l.trim().is_empty()) {
-                lines.push(String::new());
-            }
-            lines.push(header);
-            lines.len() - 1
-        }
-    };
-    let end = lines[start + 1..].iter().position(|l| l.trim_start().starts_with('[')).map_or(lines.len(), |i| start + 1 + i);
-    let mut insert_at = end;
-    while insert_at > start + 1 && lines[insert_at - 1].trim().is_empty() {
-        insert_at -= 1;
-    }
-    for (k, v) in wanted {
-        let found = (start + 1..end).find(|&i| lines[i].split_once('=').is_some_and(|(lk, _)| lk.trim() == k));
-        match found {
-            Some(i) => lines[i] = format!("{k}={v}"),
-            None => {
-                lines.insert(insert_at, format!("{k}={v}"));
-                insert_at += 1;
-            }
-        }
-    }
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let tmp = path.with_extension("rua-tmp");
-    fs::write(&tmp, lines.join(newline) + newline)?;
-    fs::rename(&tmp, path)
+    let mut ini = crate::ini::Ini::load(path);
+    ini.set(section, &format!("{key}\\default"), "false");
+    ini.set(section, key, value);
+    ini.save(path)
 }
 
 #[cfg(test)]
@@ -372,11 +338,11 @@ mod tests {
 
         let mut m: AddonManifest = serde_json::from_str(include_str!("../../manifests/ps5.manifest.json")).unwrap();
         m.retrobat.emulators[0].settings = kyty();
-        let xml = features_cfg(&[m.clone()]).unwrap();
+        let xml = features_cfg(&m).unwrap();
         assert!(xml.contains("<emulator name=\"kytyps5\">"));
         assert!(xml.contains("value=\"kytyps5_hdr\""));
         m.retrobat.builtin_system = true;
-        assert!(features_cfg(&[m]).is_none(), "RetroBat's own systems have RetroBat's options");
+        assert!(features_cfg(&m).is_none(), "RetroBat's own systems have RetroBat's options");
         fs::remove_dir_all(&d).ok();
     }
 

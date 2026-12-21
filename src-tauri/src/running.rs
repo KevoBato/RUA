@@ -78,6 +78,38 @@ pub fn reload_emulation_station(paths: &RetroBatPaths) -> bool {
         .is_ok()
 }
 
+/// Asks the windows of a process to close (WM_CLOSE), as clicking their X.
+#[cfg(windows)]
+pub fn close_windows_of(pid: u32) {
+    type Hwnd = *mut std::ffi::c_void;
+    #[link(name = "user32")]
+    extern "system" {
+        fn EnumWindows(f: extern "system" fn(Hwnd, isize) -> i32, data: isize) -> i32;
+        fn GetWindowThreadProcessId(hwnd: Hwnd, pid: *mut u32) -> u32;
+        fn PostMessageW(hwnd: Hwnd, msg: u32, w: usize, l: isize) -> i32;
+    }
+    const WM_CLOSE: u32 = 0x0010;
+    extern "system" fn each(hwnd: Hwnd, data: isize) -> i32 {
+        let mut owner = 0u32;
+        // SAFETY: plain Win32 calls on a window handle EnumWindows gave
+        unsafe {
+            GetWindowThreadProcessId(hwnd, &mut owner);
+            if owner == data as u32 {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+        }
+        1
+    }
+    // SAFETY: the callback only reads its arguments
+    unsafe {
+        EnumWindows(each, pid as isize);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn close_windows_of(_pid: u32) {}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;

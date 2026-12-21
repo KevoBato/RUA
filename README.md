@@ -68,11 +68,15 @@ delete `emulators\rua` and that one file.
   value that ends up in a path, in XML or on an emulator's command line is
   checked, so a manifest can't point outside the RetroBat root or inject commands.
 - `retrobat.rs`: the RetroBat 8.x paths RUA uses.
-- `generator.rs`: the sidecar `es_systems_rua.cfg`, the launch tables
+- `generator.rs`: each add-on system's `es_systems_<system>.cfg`, the launch tables
   `user/rua/launch/<system>.json`, and the install plan (dry-run list of what an
   install touches).
-- `launch.rs`: `RUA.exe --launch <system> <emulator> <game>`, what EmulationStation
-  runs for a game in an add-on system; starts the emulator picked for it.
+- `launch.rs`: `RUA.exe --launch -system <system> -emulator <emulator> <players>
+  -rom <game>`, what EmulationStation runs for a game in an add-on system; sets
+  up the pads and options and starts the emulator picked for it.
+- `controls.rs`, `sdl.rs`: the players' pads, through RetroBat's own SDL3, the
+  way RetroBat's emulatorLauncher sets them up; `ini.rs`: the emulators'
+  Qt-style settings files.
 - `install.rs`: installing, updating and uninstalling add-ons, update checks,
   copying keys and firmware.
 - `catalog.rs`: the built-in and online catalogs; `trust.rs`: checking
@@ -88,7 +92,11 @@ delete `emulators\rua` and that one file.
 
 - Never writes to RetroBat's `system/` folder, except its one menu entry
   `system/es_menu/RUA.menu`; its own files live in `emulators/rua/`, `user/rua/`
-  and the sidecar `emulationstation/.emulationstation/es_systems_rua.cfg`.
+  and, for an add-on system, `es_systems_<system>.cfg` and
+  `es_features_<system>.cfg` in `emulationstation/.emulationstation`. Those
+  start with RUA's marker; RUA never replaces or removes such a file it didn't
+  write (another build's `es_systems_ps5.cfg`), and a system already defined
+  in one is taken as RetroBat's.
 - Never ships BIOS, firmware, keys or games: users supply their own.
 - Every download is checked against the manifest's SHA-256 before it is used.
 
@@ -117,26 +125,30 @@ cargo test
 
 Tauri sits behind the `tauri-app` feature, which `tauri.conf.json` turns on for
 `tauri dev` and `tauri build`. The app can list the add-ons, check the RetroBat
-folder (Settings), preview an install plan and preview `es_systems_rua.cfg`
+folder (Settings), preview an install plan and an add-on's `es_systems_<system>.cfg`
 (Developer). It doesn't install anything yet.
 
 ## Add-ons with several emulators
 
 An add-on is one RetroBat system that can bring several emulators. The Switch 2
-add-on comes with Eglantine and Lichii. RUA lists them in the system's
-`es_systems_rua.cfg` entry the way RetroBat lists its own, so EmulationStation's
+add-on comes with Eglantine and Lichii. RUA writes the system to its own
+`es_systems_switch2.cfg`, the way RetroBat and its builds add systems next to
+`es_systems.cfg`, and lists them the way RetroBat lists its own, so EmulationStation's
 emulator choice works as usual: the first (Eglantine) runs games unless the
 player picks another for the whole system or for one game.
 
-The entry's command runs RUA itself:
+RetroBat's emulatorLauncher only starts the emulators it was written for, and
+nothing RetroBat reads can add one, so the command runs RUA instead, with the
+same arguments RetroBat's own command has:
 
 ```
-"%HOME%\..\emulators\rua\RUA.exe" --launch switch2 %EMULATOR% %ROM%
+"%HOME%\..\emulators\rua\RUA.exe" --launch -system switch2 -emulator %EMULATOR% %CONTROLLERSCONFIG% -rom %ROM%
 ```
 
 RUA reads `user\rua\launch\switch2.json`, which says where each emulator is,
 its command line (`args`, with `{rom}` for the game) and its portable data
-folder, then starts the emulator picked and waits for it. `%ROM%` is unquoted on purpose:
+folder, sets up the players' pads (see below), then starts the emulator picked
+and waits for it. `%ROM%` is unquoted on purpose:
 EmulationStation quotes it itself. RUA rather than a `.bat`: in RetroBat 8.4.1 a
 command that starts with a quoted `.bat` and has more quoted arguments loses its
 outer quotes and never runs. A failed launch is written to
@@ -176,7 +188,7 @@ of it somewhere safe and offline.
 
 RetroBat's own systems (Switch) keep RetroBat's options for their emulators.
 For RUA's own systems, a manifest lists each emulator's options (`settings`):
-RUA writes them to `emulationstation\.emulationstation\es_features_rua.cfg`,
+RUA writes them to `emulationstation\.emulationstation\es_features_<system>.cfg`,
 which EmulationStation loads next to its own `es_features.cfg`, so they show in
 a system's **Advanced system options** and in a game's options. ES saves what
 the player picks in `es_settings.cfg` (`ps5.kytyps5_hdr`, or
@@ -195,6 +207,28 @@ the emulator itself stays.
   docked or handheld, asynchronous shaders, graphics backend, anti-aliasing,
   scaling filter, GPU accuracy, anisotropic filtering, language; the same
   choices RetroBat gives Eden.
+
+## Controllers and the exit hotkey
+
+RetroBat sets up the player's pads in each emulator before every game, so
+nothing needs mapping by hand; RUA does the same for the emulators of its
+systems. EmulationStation passes which pad is which player
+(`%CONTROLLERSCONFIG%`), RUA lists the pads through RetroBat's own
+`emulationstation\SDL3.dll` the way RetroBat does for an emulator with that
+SDL3 version (read from its exe), pairs each player with a pad the way RetroBat
+does (device path, then make and model in order, then name), and writes them
+into the emulator's settings from the pad's SDL3 layout.
+
+- Eglantine and Lichii (`"controllers": "eden"`): a port of RetroBat's Eden
+  setup for SDL3 builds, into `user\config\qt-config.ini`: each player as a Pro
+  Controller (Joy-Con pairs through the emulator's own Joy-Con driver), A on
+  the right as on a Switch, dead zone 15%, motion off, and RetroBat's
+  shortcuts: **Select + Start (Minus + Plus) quits**, Esc on the keyboard, B +
+  Minus pauses. RetroBat's "automatic controller configuration" switch, off for
+  every system, the system or one game, leaves the pads as they are.
+- KytyPS5 (`"exitHotkey": true`), which has no exit shortcut of its own: while
+  the game runs, RUA watches the pads and closes it when one holds Select +
+  Start for half a second.
 
 ## RetroBat open or closed
 
@@ -248,7 +282,8 @@ The add-on page's **Install** button installs every emulator of the add-on
    folder (`user`) and `keep` entries (RetroBat's own `Configure Ryujinx.bat`)
    move into the new copy, so saves, settings and keys stay.
 5. Once every emulator is in: the ROM and bios folders, the keys and firmware
-   copied in, the launch table and `es_systems_rua.cfg` (not for RetroBat's own
+   copied in, the launch table, `es_systems_<system>.cfg` and
+   `es_features_<system>.cfg` (not for RetroBat's own
    systems), and `user\rua\installed.json` (what's installed, with each file's
    version and SHA-256). Then the downloads are deleted.
 
@@ -304,6 +339,13 @@ what it has.
 
 ## Checked, and not yet
 
+- Per-system files and controllers, tested in RUIWORK: updating Switch 2 and
+  reinstalling PS5 wrote `es_systems_switch2.cfg`, `es_systems_ps5.cfg` and
+  their `es_features_*.cfg`, and EmulationStation loaded both systems from
+  them. Mario Kart World started from EmulationStation went through the new
+  command to Eglantine, and RUA wrote RetroBat's shortcuts into its
+  `qt-config.ini` (Exit = Minus + Plus). Not yet tested with a pad connected:
+  the controller entries and the exit hotkey are covered by unit tests only.
 - 0.1.3, tested in RetroBat 8.4.1 (RUIWORK) with real keys and firmware
   22.1.0 and real games. RUA copied the keys and firmware into Eden and
   Ryujinx (238 firmware files each). Pokémon Violet (`.xci`) boots in Eden,
@@ -330,7 +372,7 @@ what it has.
   appear in EmulationStation and uninstalling it made it go, without restarting
   RetroBat. (The first try, 0.1.1, couldn't update to itself: Windows
   PowerShell's `Compress-Archive` had written its zip with backslash paths.)
-- Switch 2 uninstalled from the app: emulators, launch table, sidecar and
+- Switch 2 uninstalled from the app: emulators, launch table, system file and
   backups gone, `roms\switch2` kept. Update/Reinstall showed "Reinstall, up to
   date" for the installed Switch 2 and Switch.
 - Tested in RetroBat 8.4.1: portable `RUA.exe` in `emulators\rua` finds RetroBat,

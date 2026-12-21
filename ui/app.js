@@ -624,7 +624,7 @@ function overviewTab(m) {
       el("p", {}, m.description || "No description yet."),
       el("p", { class: "note" }, builtin(m)
         ? `Fills RetroBat's own “${m.retrobat.systemId}” system: RetroBat runs the emulators, RUA only gets them.`
-        : `Adds a “${m.retrobat.systemId}” system to EmulationStation through RUA's own es_systems_rua.cfg.`)),
+        : `Adds a “${m.retrobat.systemId}” system to EmulationStation in its own es_systems_${m.retrobat.systemId}.cfg.`)),
     emulatorsPanel(m),
     biosPanel(m),
     m.warnings.length > 0 && el("div", { class: "panel" },
@@ -794,12 +794,12 @@ function sidecarTab(m) {
       el("p", {}, `None: ${m.name} fills RetroBat's own “${m.retrobat.systemId}” system, so RUA adds nothing to EmulationStation.`))];
   }
   const pre = el("pre", { class: "code" }, "…");
-  call("preview_sidecar_cfg", { manifestsJson: JSON.stringify([m]) })
+  call("preview_system_cfg", { manifestJson: JSON.stringify(m) })
     .then((xml) => (pre.textContent = xml))
     .catch((e) => (pre.textContent = errorText(e)));
   return [el("div", { class: "panel" },
     el("h3", {}, "EmulationStation system entry"),
-    el("p", { class: "note" }, "What RUA adds to es_systems_rua.cfg for this add-on. RetroBat's own es_systems.cfg is never edited."),
+    el("p", { class: "note" }, `RUA writes this as es_systems_${m.retrobat.systemId}.cfg, next to RetroBat's own es_systems.cfg, which is never edited.`),
     pre)];
 }
 
