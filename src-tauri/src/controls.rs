@@ -223,7 +223,7 @@ fn eden_input(raw: &Raw, port: usize, guid: &str) -> String {
 
 /// RetroBat's controller shortcuts for an Eden-family emulator, with its own
 /// name in "Exit <name>": Minus + Plus (Select + Start) quits, as everywhere
-/// in RetroBat.
+/// in RetroBat, without asking first.
 pub fn eden_shortcuts(ini: &mut Ini, app: &str) {
     let exit = format!("Exit%20{}", app.replace(' ', "%20"));
     let prefix = "Shortcuts\\Main%20Window";
@@ -239,6 +239,17 @@ pub fn eden_shortcuts(ini: &mut Ini, app: &str) {
         if clash {
             ini.set("UI", &k, "");
         }
+    }
+    // RetroBat's own Eden basics: quit without "are you sure?", hide the
+    // mouse, pause in the background, no NCA check pop-up
+    for (section, key, default, value) in [
+        ("UI", "confirmStop", "false", "2"),
+        ("UI", "hideInactiveMouse", "true", "true"),
+        ("UI", "pauseWhenInBackground", "false", "true"),
+        ("System", "hide_nca_verification_popup", "false", "true"),
+    ] {
+        ini.set(section, &format!("{key}\\default"), default);
+        ini.set(section, key, value);
     }
     let mut set = |name: &str, keys: &str, pad: &str| {
         ini.set("UI", &format!("{prefix}\\{name}\\KeySeq\\default"), "false");
@@ -469,6 +480,7 @@ mod tests {
         assert!(ini.get("Controls", "player_5_type").is_none(), "old players cleared");
         assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Exit%20Eglantine\\Controller_KeySeq").unwrap(), "Minus+Plus");
         assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Load%20File\\KeySeq").unwrap(), "", "Esc is Exit's");
+        assert_eq!(ini.get("UI", "confirmStop").unwrap(), "2", "quits without asking");
         std::fs::remove_dir_all(&d).ok();
     }
 
