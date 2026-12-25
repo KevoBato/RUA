@@ -666,7 +666,9 @@ label.check input { margin-top: 3px; accent-color: #e05a4f; }
 
 /* RUA's own update, above the RetroBat chip */
 .app-update { border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-.app-update .btn { padding: 7px 12px; font-size: 13px; }
+/* not the poster .row's 152px columns, which are wider than this box */
+.app-update .row { display: block; overflow: visible; padding: 0; }
+.app-update .btn { width: 100%; justify-content: center; padding: 7px 12px; font-size: 13px; }
 .app-update small { color: var(--dim); }
 .app-update .bad { color: #ff9b8f; }
 

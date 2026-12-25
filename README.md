@@ -380,6 +380,9 @@ MIT licence), only to link to RUA's GitHub page.
 
 ## Checked, and not yet
 
+- 0.1.6: the sidebar box that offers a new RUA fits its button (it was cut off,
+  with a scrollbar). Checked with test data in a browser; the packaged RUA
+  starts against RetroBat 8.4.1 (RUIWORK).
 - 0.1.5: the new look, with the same launching and installing as 0.1.4. The
   packaged RUA starts against RetroBat 8.4.1 (RUIWORK). A PS5 game started
   from EmulationStation in KytyPS5, played with an Xbox One S pad over
