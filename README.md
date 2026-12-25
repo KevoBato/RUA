@@ -380,6 +380,12 @@ MIT licence), only to link to RUA's GitHub page.
 
 ## Checked, and not yet
 
+- 0.1.5: the new look, with the same launching and installing as 0.1.4. The
+  packaged RUA starts against RetroBat 8.4.1 (RUIWORK). A PS5 game started
+  from EmulationStation in KytyPS5, played with an Xbox One S pad over
+  Bluetooth, and closed on Select + Start held for half a second (a quick tap
+  does nothing). Not yet tested: every button in game, the control options with
+  a pad, and Lichii's new options.
 - 0.1.4, tested in RetroBat 8.4.1 (RUIWORK): updating Switch 2 and
   reinstalling PS5 wrote `es_systems_switch2.cfg`, `es_systems_ps5.cfg` and
   their `es_features_*.cfg`, and EmulationStation loaded both systems from
@@ -387,9 +393,7 @@ MIT licence), only to link to RUA's GitHub page.
   EmulationStation got the pad as player 1 (RetroBat's Eden layout) and
   drove, and Select + Start went straight back to EmulationStation. Options picked for
   the system (no speed limit, FSR sharpness, DLSS quality) reached Eglantine's
-  `qt-config.ini` while a game's own choices stayed. Not yet tested: every
-  button in game, the new control options with a pad, Lichii's
-  new options, and KytyPS5's Select + Start (no PS5 dump at hand).
+  `qt-config.ini` while a game's own choices stayed.
 - 0.1.3, tested in RetroBat 8.4.1 (RUIWORK) with real keys and firmware
   22.1.0 and real games. RUA copied the keys and firmware into Eden and
   Ryujinx (238 firmware files each). Pokémon Violet (`.xci`) boots in Eden,
