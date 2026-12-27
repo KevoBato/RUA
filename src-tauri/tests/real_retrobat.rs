@@ -55,8 +55,10 @@ fn plan_stays_out_of_system_and_matches_the_layout() {
         println!("{}: {:#?}", m.id, plan);
     }
     for m in list_bundled_manifests() {
-        if let Some(xml) = generate_system_cfg(&m).expect("xml") {
-            println!("{xml}");
+        for system in m.systems() {
+            if let Some(xml) = generate_system_cfg(&m, &system).expect("xml") {
+                println!("{xml}");
+            }
         }
     }
 }

@@ -30,6 +30,7 @@ RetroBat expects, and updates and uninstalls them.
 | **Switch** | Fills RetroBat's own Switch system | [Eden](https://eden-emu.dev), [Ryujinx](https://ryujinx.app) |
 | **Switch 2** | A system of its own | [Eglantine](https://github.com/Eglantine-Community/Eglantine), [Lichii](https://github.com/zortos293/lichii) |
 | **PS5** | A system of its own (very early emulation) | [KytyPS5](https://github.com/KytyPS5/KytyPS5) |
+| **Open Arcade Loader** | 19 arcade systems, for Windows and Linux arcade games | [Open Arcade Loader](https://github.com/openarcadeloader/openarcadeloader) |
 
 > [!NOTE]
 > RUA is a pre-release: tested in RetroBat 8.4.1, not yet with real keys,
@@ -284,6 +285,15 @@ own systems (Switch) need nothing reloaded.
   does); RUA starts `kyty_emulator.exe --game <folder>\eboot.bin --fullscreen`
   (or `sce_module\eboot.bin`). It needs no BIOS. Its `_SaveData`, `_Trophies`
   and `_DownloadData` folders are kept through updates.
+- **Open Arcade Loader** (`manifests/openarcadeloader.manifest.json`) adds a
+  system per arcade board (`typex`, `nesicax`, `segarw`, `rawthrills`...; the
+  others are in `moreSystems`), leaving out any the RetroBat already has.
+  RetroBat's own `lindbergh` keeps its loader. A game is a `.squashfs` image
+  (needs [WinFsp](https://winfsp.dev)) or a folder, with a `.windowsloader` or
+  `.linuxloader` file naming its program. The options are the small YAML files
+  in `files`, given to the loader with `--profile`. The two
+  `defender-*-declined.txt` files keep the loader from asking to leave its games
+  out of Windows Defender's scans; deleting one brings the question back.
 
 ## Installing, updating, uninstalling
 

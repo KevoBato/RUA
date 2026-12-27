@@ -1,7 +1,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::manifest::{AddonManifest, EmulatorSpec};
+use crate::manifest::{AddonManifest, EmulatorSpec, SystemSpec};
 
 // The `<system>` XML is rendered (and escaped) in generator.rs.
 
@@ -109,8 +109,20 @@ impl RetroBatPaths {
             .collect()
     }
 
-    pub fn roms_dir(&self, manifest: &AddonManifest) -> PathBuf {
-        self.root.join("roms").join(&manifest.retrobat.system_id)
+    pub fn roms_dir(&self, system_id: &str) -> PathBuf {
+        self.root.join("roms").join(system_id)
+    }
+
+    /// The systems an add-on adds here. One with several leaves out those
+    /// this RetroBat already has (a build's own `typex`): these stay as they
+    /// are, and the others are added.
+    pub fn addon_systems(&self, manifest: &AddonManifest) -> Vec<SystemSpec> {
+        let mut systems = manifest.systems();
+        if systems.len() > 1 {
+            let taken = self.builtin_system_names();
+            systems.retain(|s| !taken.iter().any(|n| n.eq_ignore_ascii_case(&s.system_id)));
+        }
+        systems
     }
 
     pub fn is_valid_install(root: &Path) -> bool {

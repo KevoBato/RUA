@@ -189,7 +189,7 @@ async function startUninstall(m, deleteData) {
     const refreshed = !builtin(m) && await call("refresh_emulation_station", { retrobatRoot: state.retrobatRoot }).catch(() => false);
     state.job.step = builtin(m)
       ? `${m.name} is uninstalled. RetroBat's ${m.retrobat.systemId} system is still there, without these emulators.`
-      : `${m.name} is uninstalled${refreshed ? ", and RetroBat has dropped the " + m.retrobat.systemId + " system" : ""}. Your games in roms\\${m.retrobat.systemId} are still there.`;
+      : `${m.name} is uninstalled${refreshed ? ", and RetroBat has dropped " + theSystems(m) : ""}. Your games in ${romsFolders(m)} are still there.`;
   } catch (e) {
     state.job.done = true;
     state.job.error = errorText(e);
@@ -243,8 +243,8 @@ async function startInstall(m) {
     const refreshed = !builtin(m) && await call("refresh_emulation_station", { retrobatRoot: state.retrobatRoot }).catch(() => false);
     state.job.step = builtin(m)
       ? `${m.name} is installed. RetroBat's ${m.retrobat.systemId} system can run games with ${m.retrobat.emulators.map((e) => e.name).join(" and ")} now.`
-      : refreshed ? `${m.name} is installed, and RetroBat is showing the ${m.retrobat.systemId} system now.`
-      : `${m.name} is installed. Start RetroBat to see the ${m.retrobat.systemId} system.`;
+      : refreshed ? `${m.name} is installed, and RetroBat is showing ${theSystems(m)} now.`
+      : `${m.name} is installed. Start RetroBat to see ${theSystems(m)}.`;
   } catch (e) {
     state.job.done = true;
     state.job.error = errorText(e);
@@ -297,6 +297,12 @@ function back() {
 }
 
 // ---------------------------------------------------------------- generated art
+// An add-on can bring several systems (an arcade loader's, one per board)
+const systemsOf = (m) => [m.retrobat.systemId, ...(m.retrobat.moreSystems || []).map((s) => s.systemId)];
+const systemLabel = (m) => systemsOf(m).length > 1 ? `${systemsOf(m).length} systems` : m.retrobat.systemId;
+const theSystems = (m) => systemsOf(m).length > 1 ? `its ${systemsOf(m).length} systems` : `the ${m.retrobat.systemId} system`;
+const romsFolders = (m) => systemsOf(m).length > 1 ? "the roms folders" : `roms\\${m.retrobat.systemId}`;
+
 // Systems with art of their own get their official logo (ui/logos, taken
 // from RetroBat themes) centred on their own colours. Any other add-on gets a
 // colour from its id and its system id as a big watermark.
@@ -311,7 +317,7 @@ const SYSTEM_ART = {
 };
 
 function artMark(m, backdrop) {
-  const id = m.retrobat.systemId;
+  const id = systemsOf(m).length > 1 ? m.subcategory : m.retrobat.systemId;
   const text = () => el("div", {
     class: "art-system",
     // fit the system name on one line of a poster (about 140px wide)
@@ -421,7 +427,7 @@ function homePage() {
       art(featured, { name: false, backdrop: true }),
       el("div", { class: "hero-body" },
         el("span", { class: "eyebrow" }, el("span", { class: "pulse" }),
-          `Featured · ${CATEGORY[featured.category]} · ${featured.retrobat.systemId}`),
+          `Featured · ${CATEGORY[featured.category]} · ${systemLabel(featured)}`),
         el("h1", { class: "hero-title" }, featured.name),
         el("p", { class: "hero-desc" }, featured.description || featured.warnings[0] || ""),
         el("div", { class: "hero-actions" },
@@ -464,7 +470,7 @@ function catalogPage() {
       (c.category === "all" || m.category === c.category) &&
       (!c.hideExperimental || m.status !== "experimental") &&
       (!c.noBios || !m.retrobat.requiresBios) &&
-      (!q || [m.name, m.id, m.subcategory, m.retrobat.systemId, m.description || ""].some((s) => s.toLowerCase().includes(q))));
+      (!q || [m.name, m.id, m.subcategory, ...systemsOf(m), ...(m.retrobat.moreSystems || []).map((s) => s.name), m.description || ""].some((s) => s.toLowerCase().includes(q))));
     const order = { stable: 0, beta: 1, experimental: 2, deprecated: 3 };
     list.sort(c.sort === "status"
       ? (a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name)
@@ -533,7 +539,7 @@ function addonPage(route) {
       poster,
       el("div", { class: "detail-info" },
         el("span", { class: "eyebrow" }, el("span", { class: "pulse" }),
-          `${CATEGORY[m.category]} · ${m.retrobat.systemId}`),
+          `${CATEGORY[m.category]} · ${systemLabel(m)}`),
         el("h1", { class: "detail-title" }, m.name),
         el("p", { class: "meta" }, `${cap(m.subcategory)} · v${m.version}`),
         el("div", { class: "tags" }, needsTags(m))),
@@ -553,7 +559,7 @@ function addonPage(route) {
     ["Version", m.version],
     ["Status", cap(m.status)],
     ["Category", `${CATEGORY[m.category]} · ${cap(m.subcategory)}`],
-    ["System", m.retrobat.systemId],
+    [systemsOf(m).length > 1 ? "Systems" : "System", systemsOf(m).join(", ")],
     ["Emulators", m.retrobat.emulators.map((e) => e.name).join(", ")],
     ["ROM types", m.retrobat.romExtensions.join(" ")],
     ["BIOS / keys", m.retrobat.requiresBios ? "You supply them" : "Not needed"],
@@ -629,7 +635,7 @@ function uninstallPanel(m) {
     el("h3", {}, `Uninstall ${m.name}?`),
     el("p", {}, builtin(m)
       ? `Removes ${names} from RetroBat. RetroBat's ${m.retrobat.systemId} system and its own files stay, and so do your games and the bios folder.`
-      : `Removes ${names} and the ${m.retrobat.systemId} system from RetroBat. Your games in roms\\${m.retrobat.systemId} and the bios folder stay.`),
+      : `Removes ${names} and ${theSystems(m)} from RetroBat. Your games in ${romsFolders(m)} and the bios folder stay.`),
     dataDirs.length > 0 && el("label", { class: "check" }, box,
       el("span", {}, `Also delete saves, settings and the keys copied into ${dataDirs.join(", ")}`)),
     el("div", { class: "row" },
@@ -644,12 +650,14 @@ function overviewTab(m) {
     el("div", { class: "panel stats" },
       el("div", {}, el("small", {}, "Version"), el("strong", {}, m.version)),
       el("div", {}, el("small", {}, "Status"), el("strong", {}, cap(m.status))),
-      el("div", {}, el("small", {}, "System"), el("strong", {}, m.retrobat.systemId))),
+      el("div", {}, el("small", {}, "System"), el("strong", {}, systemLabel(m)))),
     el("div", { class: "panel" },
       el("h3", {}, "About"),
       el("p", {}, m.description || "No description yet."),
       el("p", { class: "note" }, builtin(m)
         ? `Fills RetroBat's own “${m.retrobat.systemId}” system: RetroBat runs the emulators, RUA only gets them.`
+        : systemsOf(m).length > 1
+        ? `Adds ${systemsOf(m).length} systems to EmulationStation, each in its own es_systems_<system>.cfg. A system your RetroBat already has stays as it is.`
         : `Adds a “${m.retrobat.systemId}” system to EmulationStation in its own es_systems_${m.retrobat.systemId}.cfg.`)),
     emulatorsPanel(m),
     biosPanel(m),
@@ -825,7 +833,7 @@ function sidecarTab(m) {
     .catch((e) => (pre.textContent = errorText(e)));
   return [el("div", { class: "panel" },
     el("h3", {}, "EmulationStation system entry"),
-    el("p", { class: "note" }, `RUA writes this as es_systems_${m.retrobat.systemId}.cfg, next to RetroBat's own es_systems.cfg, which is never edited.`),
+    el("p", { class: "note" }, `RUA writes ${systemsOf(m).length > 1 ? "each of these as es_systems_<system>.cfg" : `this as es_systems_${m.retrobat.systemId}.cfg`}, next to RetroBat's own es_systems.cfg, which is never edited.`),
     pre)];
 }
 
@@ -840,7 +848,7 @@ function libraryPage() {
     el("button", { class: "panel lib-item", type: "button", on: { click: () => go({ page: "addon", id: a.manifest.id, tab: "overview" }) } },
       el("div", {},
         el("strong", {}, a.manifest.name, state.updates.get(a.manifest.id)?.updateAvailable ? el("span", { class: "tag" }, "Update") : null),
-        el("small", { class: "note" }, `${a.manifest.retrobat.systemId} system · installed ${new Date(a.installedAt * 1000).toLocaleString()}`)),
+        el("small", { class: "note" }, `${systemLabel(a.manifest)}${systemsOf(a.manifest).length > 1 ? "" : " system"} · installed ${new Date(a.installedAt * 1000).toLocaleString()}`)),
       el("dl", { class: "facts" }, a.emulators.map((e) =>
         el("div", {}, el("dt", {}, e.id), el("dd", {}, e.version)))))))];
 }

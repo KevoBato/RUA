@@ -65,7 +65,8 @@ pub fn detect_retrobat_install(path: String) -> bool {
 pub fn preview_system_cfg(manifest_json: String) -> Result<String, String> {
     let manifest: AddonManifest =
         serde_json::from_str(&manifest_json).map_err(|e| format!("invalid manifest JSON: {e}"))?;
-    generate_system_cfg(&manifest).map(Option::unwrap_or_default).map_err(|e| e.to_string())
+    let all: Result<Vec<_>, _> = manifest.systems().iter().map(|s| generate_system_cfg(&manifest, s)).collect();
+    all.map(|v| v.into_iter().flatten().collect::<Vec<_>>().join("\n")).map_err(|e| e.to_string())
 }
 
 /// Returns an auditable install plan without modifying the filesystem.

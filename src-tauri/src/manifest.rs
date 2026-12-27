@@ -83,6 +83,13 @@ pub struct SourceSpec {
 #[serde(rename_all = "camelCase")]
 pub struct RetroBatSpec {
     pub system_id: String,
+    /// The system's name in EmulationStation, when it isn't the add-on's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_name: Option<String>,
+    /// More systems the same emulators run, such as an arcade loader's one
+    /// per arcade board. Same ROM types and options as the first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_systems: Vec<SystemSpec>,
     pub rom_extensions: Vec<String>,
     pub requires_bios: bool,
     #[serde(default)]
@@ -96,6 +103,17 @@ pub struct RetroBatSpec {
     /// shows in EmulationStation's emulator choice for the system and its games.
     pub emulators: Vec<EmulatorSpec>,
 }
+
+/// One of an add-on's systems: its id (also its roms folder) and name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemSpec {
+    pub system_id: String,
+    pub name: String,
+}
+
+/// The most systems one add-on can add besides its first.
+pub const MAX_MORE_SYSTEMS: usize = 31;
 
 /// The most emulators one add-on can bring.
 pub const MAX_EMULATORS: usize = 8;
@@ -146,7 +164,23 @@ pub struct EmulatorSpec {
     /// exit hotkey, for an emulator that has no such shortcut of its own.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub exit_hotkey: bool,
+    /// Small text files RUA puts in the emulator's folder when they aren't
+    /// there, such as settings the options above point to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<TextFile>,
 }
+
+/// A text file of an emulator's (see [`EmulatorSpec::files`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextFile {
+    /// Inside the emulator's folder, `/`-separated.
+    pub path: String,
+    pub text: String,
+}
+
+/// What [`TextFile`]s can be: settings and notes, nothing Windows runs.
+const TEXT_FILE_TYPES: [&str; 4] = [".txt", ".yaml", ".json", ".ini"];
 
 /// The controller setups RUA knows (see `controls.rs`).
 pub const CONTROLLER_STYLES: [&str; 1] = ["eden"];
@@ -242,6 +276,17 @@ impl AddonManifest {
     pub fn default_emulator(&self) -> &EmulatorSpec {
         &self.retrobat.emulators[0]
     }
+
+    /// Every system of the add-on, the first one first.
+    pub fn systems(&self) -> Vec<SystemSpec> {
+        let rb = &self.retrobat;
+        std::iter::once(SystemSpec {
+            system_id: rb.system_id.clone(),
+            name: rb.system_name.clone().unwrap_or_else(|| self.name.clone()),
+        })
+        .chain(rb.more_systems.iter().cloned())
+        .collect()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -280,6 +325,18 @@ impl AddonManifest {
         let rb = &self.retrobat;
         if !is_system_id(&rb.system_id) {
             return Err(bad("retrobat.systemId", &rb.system_id));
+        }
+        if rb.more_systems.len() > MAX_MORE_SYSTEMS || (rb.builtin_system && !rb.more_systems.is_empty()) {
+            return Err(bad("retrobat.moreSystems", &rb.more_systems.len().to_string()));
+        }
+        let systems = self.systems();
+        for (i, s) in systems.iter().enumerate() {
+            if !is_system_id(&s.system_id) || systems[..i].iter().any(|o| o.system_id.eq_ignore_ascii_case(&s.system_id)) {
+                return Err(bad("retrobat.moreSystems.systemId", &s.system_id));
+            }
+            if s.name.is_empty() || s.name.chars().count() > 120 || has_control(&s.name) {
+                return Err(bad("retrobat.moreSystems.name", &s.name));
+            }
         }
         if rb.emulators.is_empty() || rb.emulators.len() > MAX_EMULATORS {
             return Err(bad("retrobat.emulators", &format!("{} emulators (1 to {MAX_EMULATORS})", rb.emulators.len())));
@@ -373,6 +430,18 @@ impl EmulatorSpec {
             b.validate()?;
         }
         crate::settings::validate(&self.id, &self.settings)?;
+        if self.files.len() > 64 {
+            return Err(bad("emulators.files", "more than 64"));
+        }
+        for f in &self.files {
+            if !is_safe_rel_path(&f.path)
+                || !TEXT_FILE_TYPES.iter().any(|t| f.path.ends_with(t))
+                || f.text.len() > 4096
+                || f.text.chars().any(|c| c.is_control() && c != '\n')
+            {
+                return Err(bad("emulators.files", &f.path));
+            }
+        }
         if let Some(style) = &self.controllers {
             // Eden-family settings live in the portable `user` folder
             if !CONTROLLER_STYLES.contains(&style.as_str()) || self.data_dir.as_deref() != Some("user") {

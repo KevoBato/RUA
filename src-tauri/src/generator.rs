@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::launch::{LaunchEntry, LaunchTable};
-use crate::manifest::AddonManifest;
+use crate::manifest::{AddonManifest, SystemSpec};
 use crate::retrobat::RetroBatPaths;
 
 #[derive(Debug, Error)]
@@ -76,9 +76,9 @@ pub fn launch_command(system_id: &str) -> String {
 /// the `emulationstation` folder, so `..` from there is the RetroBat root.
 /// Each emulator is listed the way RetroBat lists its own, so EmulationStation
 /// offers the choice per system and per game; the first is the default.
-pub fn render_system_entry(manifest: &AddonManifest) -> String {
-    let sys_id = escape_xml(&manifest.retrobat.system_id);
-    let name = escape_xml(&manifest.name);
+pub fn render_system_entry(manifest: &AddonManifest, system: &SystemSpec) -> String {
+    let sys_id = escape_xml(&system.system_id);
+    let name = escape_xml(&system.name);
     let exts = manifest
         .retrobat
         .rom_extensions
@@ -86,7 +86,7 @@ pub fn render_system_entry(manifest: &AddonManifest) -> String {
         .map(|e| escape_xml(e))
         .collect::<Vec<_>>()
         .join(" ");
-    let command = escape_xml(&launch_command(&manifest.retrobat.system_id));
+    let command = escape_xml(&launch_command(&system.system_id));
     let emulators = manifest
         .retrobat
         .emulators
@@ -118,7 +118,7 @@ pub fn render_system_entry(manifest: &AddonManifest) -> String {
 
 /// An add-on system's own `es_systems_<system>.cfg`. None for an add-on that
 /// fills one of RetroBat's systems.
-pub fn generate_system_cfg(manifest: &AddonManifest) -> Result<Option<String>, GeneratorError> {
+pub fn generate_system_cfg(manifest: &AddonManifest, system: &SystemSpec) -> Result<Option<String>, GeneratorError> {
     if let Err(err) = manifest.validate() {
         return Err(GeneratorError::InvalidManifest {
             id: manifest.id.clone(),
@@ -135,20 +135,20 @@ pub fn generate_system_cfg(manifest: &AddonManifest) -> Result<Option<String>, G
          <systemList>\n{}\n</systemList>\n",
         crate::retrobat::RUA_MARKER,
         escape_xml(&manifest.name),
-        render_system_entry(manifest)
+        render_system_entry(manifest, system)
     )))
 }
 
 /// The launch table for an add-on's system, `user\rua\launch\<system>.json`:
 /// what `RUA.exe --launch` reads to start the emulator ES picked.
-pub fn generate_launch_table(manifest: &AddonManifest) -> Result<String, GeneratorError> {
+pub fn generate_launch_table(manifest: &AddonManifest, system: &SystemSpec) -> Result<String, GeneratorError> {
     if let Err(err) = manifest.validate() {
         return Err(GeneratorError::InvalidManifest {
             id: manifest.id.clone(),
             reason: err.to_string(),
         });
     }
-    let system_id = &manifest.retrobat.system_id;
+    let system_id = &system.system_id;
     let table = LaunchTable {
         addon_id: manifest.id.clone(),
         system_id: system_id.clone(),
@@ -190,7 +190,8 @@ pub fn generate_addon_install_plan(
     let system = &manifest.retrobat.system_id;
     let builtin = manifest.retrobat.builtin_system;
     let retrobat_has_it = paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system));
-    if retrobat_has_it && !builtin {
+    let systems = paths.addon_systems(manifest);
+    if !builtin && (systems.is_empty() || (systems.len() == 1 && manifest.retrobat.more_systems.is_empty() && retrobat_has_it)) {
         return Err(GeneratorError::SystemExists {
             id: manifest.id.clone(),
             system: system.clone(),
@@ -220,8 +221,6 @@ pub fn generate_addon_install_plan(
         .map(|c| c.to)
         .collect();
     let launch_dir = paths.launch_dir();
-    let launch_table = paths.launch_table(system);
-    let system_cfg = paths.system_cfg(system);
     let backup_required = emu_dirs.iter().any(|d| d.exists());
 
     let mut warnings = manifest.warnings.clone();
@@ -241,7 +240,7 @@ pub fn generate_addon_install_plan(
             directories_to_create: emu_dirs
                 .iter()
                 .cloned()
-                .chain([paths.roms_dir(manifest)])
+                .chain([paths.roms_dir(system)])
                 .chain(data_dirs)
                 .chain(bios_dirs)
                 .chain(bios_targets)
@@ -262,21 +261,26 @@ pub fn generate_addon_install_plan(
         directories_to_create: emu_dirs
             .iter()
             .cloned()
-            .chain([paths.roms_dir(manifest)])
+            .chain(systems.iter().map(|s| paths.roms_dir(&s.system_id)))
             .chain(data_dirs)
             .chain(bios_dirs)
             .chain([launch_dir])
             .collect(),
-        files_to_write: vec![
-            PlannedFileWrite {
-                path: launch_table,
-                purpose: "Which program runs each emulator (read by RUA.exe --launch)".to_string(),
-            },
-            PlannedFileWrite {
-                path: system_cfg,
-                purpose: "The system for EmulationStation".to_string(),
-            },
-        ],
+        files_to_write: systems
+            .iter()
+            .flat_map(|s| {
+                [
+                    PlannedFileWrite {
+                        path: paths.launch_table(&s.system_id),
+                        purpose: "Which program runs each emulator (read by RUA.exe --launch)".to_string(),
+                    },
+                    PlannedFileWrite {
+                        path: paths.system_cfg(&s.system_id),
+                        purpose: "The system for EmulationStation".to_string(),
+                    },
+                ]
+            })
+            .collect(),
         backup_required,
         warnings,
     })
@@ -311,6 +315,7 @@ mod tests {
             settings: Vec::new(),
             controllers: Some("eden".into()),
             exit_hotkey: false,
+            files: Vec::new(),
             bios_files: vec![crate::manifest::BiosFiles {
                 from: "bios/switch2".into(),
                 files: vec!["prod.keys".into()],
@@ -334,6 +339,8 @@ mod tests {
             description: None,
             retrobat: RetroBatSpec {
                 system_id: "switch2".into(),
+                system_name: None,
+                more_systems: Vec::new(),
                 rom_extensions: vec![".nsp".into(), ".xci".into()],
                 requires_bios: true,
                 bios_hints: vec!["bios/switch2/".into()],
@@ -347,7 +354,8 @@ mod tests {
 
     #[test]
     fn generates_escaped_system_xml() {
-        let xml = generate_system_cfg(&sample_manifest()).expect("xml").expect("a system of its own");
+        let m = sample_manifest();
+        let xml = generate_system_cfg(&m, &m.systems()[0]).expect("xml").expect("a system of its own");
         assert!(xml.contains(crate::retrobat::RUA_MARKER));
         assert!(xml.contains("<fullname>Switch 2 &amp; Friends</fullname>"));
         assert!(xml.contains("<extension>.nsp .xci</extension>"));
@@ -360,7 +368,8 @@ mod tests {
 
     #[test]
     fn lists_every_emulator_with_the_first_as_default() {
-        let xml = render_system_entry(&sample_manifest());
+        let m = sample_manifest();
+        let xml = render_system_entry(&m, &m.systems()[0]);
         assert!(xml.contains(r#"<emulator name="eglantine"><cores><core default="true">eglantine</core></cores></emulator>"#));
         assert!(xml.contains(r#"<emulator name="lichii"><cores><core>lichii</core></cores></emulator>"#));
         assert_eq!(xml.matches("default=").count(), 1);
@@ -368,7 +377,10 @@ mod tests {
 
     #[test]
     fn launch_table_has_each_emulator() {
-        let table: LaunchTable = serde_json::from_str(&generate_launch_table(&sample_manifest()).unwrap()).unwrap();
+        let table: LaunchTable = {
+            let m = sample_manifest();
+            serde_json::from_str(&generate_launch_table(&m, &m.systems()[0]).unwrap()).unwrap()
+        };
         assert_eq!(table.system_id, "switch2");
         let lichii = &table.emulators[1];
         assert_eq!(lichii.id, "lichii");
@@ -376,6 +388,30 @@ mod tests {
         assert_eq!(lichii.executable, "lichii.exe");
         assert_eq!(lichii.args, ["-g", "{rom}"]);
         assert_eq!(lichii.data_dir.as_deref(), Some("user"));
+    }
+
+    #[test]
+    fn several_systems_leave_out_the_ones_already_there() {
+        let root = std::env::temp_dir().join(format!("rua-test-many-{}", std::process::id()));
+        let es = root.join("emulationstation").join(".emulationstation");
+        std::fs::create_dir_all(&es).unwrap();
+        std::fs::write(es.join("es_systems_build.cfg"), "<systemList><system><name>typex</name></system></systemList>").unwrap();
+        let mut m = sample_manifest();
+        m.retrobat.system_id = "typex".into();
+        m.retrobat.system_name = Some("Taito Type X".into());
+        m.retrobat.more_systems = vec![SystemSpec { system_id: "nesicax".into(), name: "NESiCAxLive".into() }];
+        let paths = RetroBatPaths::new(&root);
+        let plan = generate_addon_install_plan(&paths, &m);
+        let xml = generate_system_cfg(&m, &m.systems()[1]).unwrap().unwrap();
+        std::fs::write(es.join("es_systems_other.cfg"), "<systemList><system><name>nesicax</name></system></systemList>").unwrap();
+        let none_left = generate_addon_install_plan(&paths, &m);
+        std::fs::remove_dir_all(&root).ok();
+        let files: Vec<_> = plan.unwrap().files_to_write.into_iter().map(|f| f.path).collect();
+        assert_eq!(files, [paths.launch_table("nesicax"), paths.system_cfg("nesicax")]);
+        assert!(xml.contains("<fullname>NESiCAxLive</fullname>") && xml.contains("-system nesicax "));
+        assert!(matches!(none_left, Err(GeneratorError::SystemExists { .. })));
+        m.retrobat.more_systems[0].system_id = "TYPEX".into();
+        assert!(m.validate().is_err(), "the same system twice");
     }
 
     #[test]

@@ -75,6 +75,36 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_-]*$"
         },
+        "systemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "The system's name in EmulationStation, when it isn't the add-on's."
+        },
+        "moreSystems": {
+          "type": "array",
+          "maxItems": 31,
+          "description": "More systems the same emulators run, one per arcade board for instance. Not with builtinSystem.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "systemId",
+              "name"
+            ],
+            "properties": {
+              "systemId": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        },
         "romExtensions": {
           "type": "array",
           "items": {
@@ -459,6 +489,29 @@
                     "pads": {
                       "type": "boolean",
                       "description": "Read by RUA's controller setup instead of written anywhere: <emulator id>_ then player1_type..player4_type, invert_buttons, deadzone, range, motion, norawinput or controller_applet."
+                    }
+                  }
+                }
+              },
+              "files": {
+                "type": "array",
+                "maxItems": 64,
+                "description": "Small text files RUA puts in the emulator's folder when they aren't there.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "path",
+                    "text"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "\\.(txt|yaml|json|ini)$"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 4096
                     }
                   }
                 }

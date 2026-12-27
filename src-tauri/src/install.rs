@@ -545,16 +545,19 @@ pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Resu
     let mut keep: Vec<PathBuf> = Vec::new();
     for a in &state.addons {
         let m = &a.manifest;
-        let Some(system_xml) = generate_system_cfg(m)? else {
-            continue;
-        };
-        let system = &m.retrobat.system_id;
-        write_atomic(&paths.launch_table(system), &generate_launch_table(m)?)?;
-        let cfg = paths.system_cfg(system);
-        write_es_file(&cfg, &system_xml)?;
-        keep.push(cfg);
-        if let Some(xml) = crate::settings::features_cfg(m) {
-            let features = paths.features_cfg(system);
+        let systems = paths.addon_systems(m);
+        for system in &systems {
+            let Some(system_xml) = generate_system_cfg(m, system)? else {
+                continue;
+            };
+            write_atomic(&paths.launch_table(&system.system_id), &generate_launch_table(m, system)?)?;
+            let cfg = paths.system_cfg(&system.system_id);
+            write_es_file(&cfg, &system_xml)?;
+            keep.push(cfg);
+        }
+        // Options go by emulator, so one file does for all its systems
+        if let (Some(xml), Some(first)) = (crate::settings::features_cfg(m), systems.first()) {
+            let features = paths.features_cfg(&first.system_id);
             write_es_file(&features, &xml)?;
             keep.push(features);
         }
@@ -613,7 +616,8 @@ fn install_addon_inner(
     if manifest.retrobat.builtin_system && !retrobat_has_it {
         return Err(InstallError::NoSuchSystem(system.clone()));
     }
-    if !manifest.retrobat.builtin_system && retrobat_has_it {
+    let systems = paths.addon_systems(manifest);
+    if !manifest.retrobat.builtin_system && (systems.is_empty() || (manifest.retrobat.more_systems.is_empty() && retrobat_has_it)) {
         return Err(InstallError::SystemExists(system.clone()));
     }
     let open = crate::running::status(paths, Some(manifest)).emulators;
@@ -663,6 +667,13 @@ fn install_addon_inner(
             }
         }
 
+        for f in &emu.files {
+            let path = paths.rel(&format!("{}/{}", emu.emulator_dir, f.path));
+            if !path.exists() {
+                write_atomic(&path, &f.text)?;
+            }
+        }
+
         installed.push(InstalledEmulator {
             id: emu.id.clone(),
             version: dl.version,
@@ -674,9 +685,10 @@ fn install_addon_inner(
     if manifest.retrobat.builtin_system {
         step("", "system", "Giving the emulators your keys and firmware".to_string());
     } else {
-        step("", "system", format!("Adding the {system} system to EmulationStation"));
+        let what = if systems.len() == 1 { format!("the {} system", systems[0].system_id) } else { format!("{} systems", systems.len()) };
+        step("", "system", format!("Adding {what} to EmulationStation"));
     }
-    for dir in std::iter::once(paths.roms_dir(manifest)).chain(
+    for dir in systems.iter().map(|s| paths.roms_dir(&s.system_id)).chain(
         manifest.retrobat.emulators.iter().flat_map(|e| &e.bios_files).map(|b| paths.rel(&b.from)),
     ) {
         fs::create_dir_all(&dir).map_err(io_err("couldn't create", &dir))?;
@@ -826,9 +838,11 @@ pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool)
         fs::remove_dir_all(&backups).map_err(io_err("couldn't remove", &backups))?;
     }
     if !manifest.retrobat.builtin_system {
-        let table = paths.launch_table(&manifest.retrobat.system_id);
-        if table.exists() {
-            fs::remove_file(&table).map_err(io_err("couldn't remove", &table))?;
+        for system in manifest.systems() {
+            let table = paths.launch_table(&system.system_id);
+            if table.exists() {
+                fs::remove_file(&table).map_err(io_err("couldn't remove", &table))?;
+            }
         }
     }
     state.addons.retain(|a| a.manifest.id != addon_id);
