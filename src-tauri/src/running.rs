@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 use crate::manifest::AddonManifest;
@@ -37,6 +37,103 @@ fn running_programs() -> Vec<PathBuf> {
         ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
     );
     sys.processes().values().filter_map(|p| p.exe().map(Path::to_path_buf)).collect()
+}
+
+/// One running program.
+#[derive(Debug, Clone)]
+pub struct Process {
+    pub pid: u32,
+    /// 0 if Windows doesn't say.
+    pub parent: u32,
+    pub name: String,
+    pub exe: Option<PathBuf>,
+    /// Unix time.
+    pub started: u64,
+}
+
+pub fn processes() -> Vec<Process> {
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
+    );
+    sys.processes()
+        .values()
+        .map(|p| Process {
+            pid: p.pid().as_u32(),
+            parent: p.parent().map_or(0, |p| p.as_u32()),
+            name: p.name().to_string_lossy().into_owned(),
+            exe: p.exe().map(Path::to_path_buf),
+            started: p.start_time(),
+        })
+        .collect()
+}
+
+/// This RetroBat's EmulationStation, if it's open.
+pub fn emulation_station_pid(paths: &RetroBatPaths, all: &[Process]) -> Option<u32> {
+    let es = lower(&paths.root.join("emulationstation").join("emulationstation.exe"));
+    all.iter().find(|p| p.exe.as_deref().is_some_and(|e| lower(e) == es)).map(|p| p.pid)
+}
+
+/// What ES's API says about the game being played.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunningGame {
+    pub path: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub system_name: String,
+    /// Addresses on ES's API, for `es_file`.
+    pub thumbnail: Option<String>,
+    pub image: Option<String>,
+    pub manual: Option<String>,
+    pub map: Option<String>,
+}
+
+/// The name ES shows for a system: "Nintendo Switch 2" for `switch2`.
+pub fn system_full_name(system: &str) -> Option<String> {
+    if !system.chars().all(|c| c.is_ascii_alphanumeric() || "-_.+".contains(c)) {
+        return None;
+    }
+    let bytes = es_file(&format!("/systems/{system}")).ok()?;
+    let json: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    json.get("fullname")?.as_str().filter(|n| !n.is_empty()).map(str::to_string)
+}
+
+/// A game's picture or manual, from ES's API.
+pub fn es_file(address: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    if !address.starts_with('/') {
+        return Err("not an address of ES's API".into());
+    }
+    let reply = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .get(&format!("{ES_API}{address}"))
+        .call()
+        .map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    // Scanned manuals are large; anything above this isn't one
+    reply.into_reader().take(300 << 20).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    if bytes.is_empty() { Err("the file is missing".into()) } else { Ok(bytes) }
+}
+
+/// The game EmulationStation is running, None if there isn't one. An error
+/// if ES doesn't answer.
+pub fn running_game() -> Result<Option<RunningGame>, String> {
+    let reply = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(3))
+        .build()
+        .get(&format!("{ES_API}/runningGame"))
+        .call()
+        .map_err(|e| e.to_string())?;
+    // 201: no game
+    if reply.status() != 200 {
+        return Ok(None);
+    }
+    reply.into_json().map(Some).map_err(|e| e.to_string())
 }
 
 /// The programs in `programs` that are inside one of `dirs`.

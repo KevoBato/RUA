@@ -327,7 +327,8 @@ pub fn eden_shortcuts(ini: &mut Ini, app: &str, options: &PadOptions) {
         ini.set("UI", &format!("{prefix}\\{name}\\Controller_KeySeq"), pad);
     };
     set("Capture%20Screenshot", "F8", "Right_Stick+Minus");
-    set("Continue\\Pause%20Emulation", "P", "B+Minus");
+    // No pad shortcut: Select + B opens the Control Center, as in RetroBat
+    set("Continue\\Pause%20Emulation", "P", "");
     set(&exit, "Esc", "Minus+Plus");
     set("Fullscreen", "F", "Left_Stick+Minus");
     ini.set("UI", &format!("{prefix}\\Toggle%20Cheat%20Overlay\\Controller_KeySeq\\default"), "false");
@@ -574,6 +575,7 @@ mod tests {
         assert_eq!(ini.get("Controls", "player_1_connected\\default").unwrap(), "false");
         assert!(ini.get("Controls", "player_5_type").is_none(), "old players cleared");
         assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Exit%20Eglantine\\Controller_KeySeq").unwrap(), "Minus+Plus");
+        assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Continue\\Pause%20Emulation\\Controller_KeySeq").unwrap(), "");
         assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Load%20File\\KeySeq").unwrap(), "", "Esc is Exit's");
         assert_eq!(ini.get("UI", "confirmStop").unwrap(), "2", "quits without asking");
         std::fs::remove_dir_all(&d).ok();

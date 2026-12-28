@@ -2531,6 +2531,8 @@ dependencies = [
  "tauri-plugin-dialog",
  "thiserror 1.0.69",
  "ureq",
+ "windows 0.62.2",
+ "windows-numerics",
  "zip",
 ]
 

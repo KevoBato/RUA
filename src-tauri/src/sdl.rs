@@ -10,8 +10,14 @@ use libloading::Library;
 
 const SDL_INIT_GAMEPAD: u32 = 0x2000;
 /// SDL_GamepadButton
+pub const BUTTON_SOUTH: c_int = 0;
+pub const BUTTON_EAST: c_int = 1;
 pub const BUTTON_BACK: c_int = 4;
 pub const BUTTON_START: c_int = 6;
+pub const BUTTON_DPAD_UP: c_int = 11;
+pub const BUTTON_DPAD_DOWN: c_int = 12;
+pub const BUTTON_DPAD_LEFT: c_int = 13;
+pub const BUTTON_DPAD_RIGHT: c_int = 14;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -200,60 +206,147 @@ impl Sdl {
     /// half a second (RetroBat's exit hotkey: Select + Start). True for the
     /// hotkey. Works while the game has the focus.
     pub fn wait_for_exit_hotkey(&self, stop: &dyn Fn() -> bool) -> bool {
-        self.set_hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
-        unsafe { self.watch(stop) }.unwrap_or(false)
-    }
-
-    unsafe fn watch(&self, stop: &dyn Fn() -> bool) -> Option<bool> {
-        type Id = u32;
-        let init = self.f::<unsafe extern "C" fn(u32) -> bool>(b"SDL_InitSubSystem\0")?;
-        let quit = self.f::<unsafe extern "C" fn(u32)>(b"SDL_QuitSubSystem\0")?;
-        let pump = self.f::<unsafe extern "C" fn()>(b"SDL_PumpEvents\0")?;
-        let gamepads = self.f::<unsafe extern "C" fn(*mut c_int) -> *mut Id>(b"SDL_GetGamepads\0")?;
-        let open = self.f::<unsafe extern "C" fn(Id) -> *mut c_void>(b"SDL_OpenGamepad\0")?;
-        let close = self.f::<unsafe extern "C" fn(*mut c_void)>(b"SDL_CloseGamepad\0")?;
-        let button = self.f::<unsafe extern "C" fn(*mut c_void, c_int) -> bool>(b"SDL_GetGamepadButton\0")?;
-        let free = self.f::<unsafe extern "C" fn(*mut c_void)>(b"SDL_free\0")?;
-
-        if !init(SDL_INIT_GAMEPAD) {
-            return None;
-        }
-        let mut open_pads: Vec<(Id, *mut c_void)> = Vec::new();
-        let mut held = 0u32;
-        let mut tick = 0u32;
-        let mut hit = false;
+        let Some(mut pads) = Pads::open(self) else {
+            return false;
+        };
+        let mut held = 0;
         while !stop() {
-            pump();
-            // New pads every second
-            if tick % 20 == 0 {
-                let mut n: c_int = 0;
-                let ids = gamepads(&mut n);
-                if !ids.is_null() {
-                    for &id in std::slice::from_raw_parts(ids, n.max(0) as usize) {
-                        if !open_pads.iter().any(|(i, _)| *i == id) {
-                            let pad = open(id);
-                            if !pad.is_null() {
-                                open_pads.push((id, pad));
-                            }
-                        }
-                    }
-                    free(ids as *mut c_void);
-                }
-            }
-            tick = tick.wrapping_add(1);
-            let pressed = open_pads.iter().any(|&(_, p)| button(p, BUTTON_BACK) && button(p, BUTTON_START));
-            held = if pressed { held + 1 } else { 0 };
+            let hotkey = [BUTTON_BACK, BUTTON_START];
+            held = if pads.read().iter().any(|p| hotkey.iter().all(|&b| p.has(b))) { held + 1 } else { 0 };
             if held >= 10 {
-                hit = true;
-                break;
+                return true;
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        for (_, p) in open_pads {
-            close(p);
+        false
+    }
+}
+
+/// What one pad holds down. The left stick counts as the d-pad.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Held(pub u32);
+
+impl Held {
+    pub fn has(self, button: c_int) -> bool {
+        self.0 & (1 << button) != 0
+    }
+}
+
+/// The connected pads, read while a game has the focus. New ones are picked
+/// up within a second. Use it on the thread that opened it.
+pub struct Pads<'a> {
+    pump: unsafe extern "C" fn(),
+    gamepads: unsafe extern "C" fn(*mut c_int) -> *mut u32,
+    open: unsafe extern "C" fn(u32) -> *mut c_void,
+    connected: unsafe extern "C" fn(*mut c_void) -> bool,
+    close: unsafe extern "C" fn(*mut c_void),
+    button: unsafe extern "C" fn(*mut c_void, c_int) -> bool,
+    axis: unsafe extern "C" fn(*mut c_void, c_int) -> i16,
+    free: unsafe extern "C" fn(*mut c_void),
+    quit: unsafe extern "C" fn(u32),
+    pads: Vec<(u32, *mut c_void)>,
+    looked: Option<std::time::Instant>,
+    /// Keeps the DLL loaded
+    _sdl: &'a Sdl,
+}
+
+impl<'a> Pads<'a> {
+    pub fn open(sdl: &'a Sdl) -> Option<Pads<'a>> {
+        sdl.set_hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+        // Don't switch PlayStation and Switch pads to another mode mid-game
+        sdl.set_hint("SDL_JOYSTICK_ENHANCED_REPORTS", "0");
+        // SAFETY: SDL3's own signatures
+        unsafe {
+            let pads = Pads {
+                pump: sdl.f(b"SDL_PumpEvents\0")?,
+                gamepads: sdl.f(b"SDL_GetGamepads\0")?,
+                open: sdl.f(b"SDL_OpenGamepad\0")?,
+                connected: sdl.f(b"SDL_GamepadConnected\0")?,
+                close: sdl.f(b"SDL_CloseGamepad\0")?,
+                button: sdl.f(b"SDL_GetGamepadButton\0")?,
+                axis: sdl.f(b"SDL_GetGamepadAxis\0")?,
+                free: sdl.f(b"SDL_free\0")?,
+                quit: sdl.f(b"SDL_QuitSubSystem\0")?,
+                pads: Vec::new(),
+                looked: None,
+                _sdl: sdl,
+            };
+            let init = sdl.f::<unsafe extern "C" fn(u32) -> bool>(b"SDL_InitSubSystem\0")?;
+            if !init(SDL_INIT_GAMEPAD) {
+                // Nothing to quit
+                std::mem::forget(pads);
+                return None;
+            }
+            Some(pads)
         }
-        quit(SDL_INIT_GAMEPAD);
-        Some(hit)
+    }
+
+    /// What each pad holds down now.
+    pub fn read(&mut self) -> Vec<Held> {
+        // SAFETY: SDL's functions, with the pads it opened, on one thread
+        unsafe {
+            (self.pump)();
+            if self.looked.map_or(true, |t| t.elapsed().as_secs() >= 1) {
+                self.looked = Some(std::time::Instant::now());
+                self.look_for_pads();
+            }
+            self.pads.iter().map(|&(_, p)| self.held(p)).collect()
+        }
+    }
+
+    unsafe fn look_for_pads(&mut self) {
+        let (connected, close) = (self.connected, self.close);
+        self.pads.retain(|&(_, p)| {
+            let here = connected(p);
+            if !here {
+                close(p);
+            }
+            here
+        });
+        let mut n: c_int = 0;
+        let ids = (self.gamepads)(&mut n);
+        if ids.is_null() {
+            return;
+        }
+        for &id in std::slice::from_raw_parts(ids, n.max(0) as usize) {
+            if !self.pads.iter().any(|(i, _)| *i == id) {
+                let pad = (self.open)(id);
+                if !pad.is_null() {
+                    self.pads.push((id, pad));
+                }
+            }
+        }
+        (self.free)(ids as *mut c_void);
+    }
+
+    unsafe fn held(&self, pad: *mut c_void) -> Held {
+        let mut bits = 0u32;
+        for b in 0..=BUTTON_DPAD_RIGHT {
+            bits |= u32::from((self.button)(pad, b)) << b;
+        }
+        const FAR: i16 = 20000;
+        let (x, y) = ((self.axis)(pad, 0), (self.axis)(pad, 1));
+        for (on, b) in [
+            (y < -FAR, BUTTON_DPAD_UP),
+            (y > FAR, BUTTON_DPAD_DOWN),
+            (x < -FAR, BUTTON_DPAD_LEFT),
+            (x > FAR, BUTTON_DPAD_RIGHT),
+        ] {
+            bits |= u32::from(on) << b;
+        }
+        Held(bits)
+    }
+}
+
+impl Drop for Pads<'_> {
+    fn drop(&mut self) {
+        // SAFETY: the pads are open; each is closed once
+        unsafe {
+            for &(_, p) in &self.pads {
+                (self.close)(p);
+            }
+            (self.quit)(SDL_INIT_GAMEPAD);
+        }
     }
 }
 

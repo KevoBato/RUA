@@ -226,7 +226,7 @@ pub fn features_cfg(manifest: &AddonManifest) -> Option<String> {
     Some(out)
 }
 
-fn unescape_xml(s: &str) -> String {
+pub(crate) fn unescape_xml(s: &str) -> String {
     s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 }
 

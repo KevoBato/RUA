@@ -1,6 +1,7 @@
 
 pub mod bios;
 pub mod catalog;
+pub mod center;
 pub mod commands;
 pub mod controls;
 pub mod generator;
