@@ -390,6 +390,11 @@ MIT licence), only to link to RUA's GitHub page.
 
 ## Checked, and not yet
 
+- 0.1.7: Open Arcade Loader, and add-ons with several systems (catalog format
+  3). In RetroBat 8.4.1 (RUIWORK), Groove Coaster 2 and Crossy Road start from
+  EmulationStation at 60 fps, as `.squashfs` images, and Luigi's Mansion Arcade
+  from a plain folder, with a controller. Linux games only as a dry
+  run. The packaged RUA opens and fetches the signed catalog.
 - 0.1.6: the sidebar box that offers a new RUA fits its button (it was cut off,
   with a scrollbar). Checked with test data in a browser; the packaged RUA
   starts against RetroBat 8.4.1 (RUIWORK).
