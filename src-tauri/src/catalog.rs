@@ -16,8 +16,9 @@ use crate::retrobat::RetroBatPaths;
 
 /// The newest catalog format this RUA reads. 2 added the "emulators"
 /// category: RUA 0.1.2 and older only read 1, so they keep the catalog they
-/// have instead of dropping add-ons they can't read.
-pub const SCHEMA: u32 = 2;
+/// have instead of dropping add-ons they can't read. 3 added add-ons with
+/// several systems: RUA 0.1.6 and older would install only the first one.
+pub const SCHEMA: u32 = 3;
 
 pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/KevoBato/RUA/main/catalog/catalog.json";
 

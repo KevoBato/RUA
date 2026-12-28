@@ -2,6 +2,677 @@
   "manifests": [
     {
       "category": "emulators",
+      "description": "PC-based arcade games in RetroBat: Taito Type X and NESiCAxLive, Sega RingEdge, RingWide and Nu, Raw Thrills, Namco ES3 and more, each board as its own system. Windows games run directly on Windows and Linux ones through the Linux loader that comes with it, with controllers, wheels and light guns. RUA downloads Open Arcade Loader from its official GitHub releases.",
+      "id": "openarcadeloader",
+      "name": "Open Arcade Loader",
+      "requirements": {
+        "minRamGb": 8,
+        "os": "windows-x64"
+      },
+      "retrobat": {
+        "biosHints": [],
+        "emulators": [
+          {
+            "args": [
+              "run",
+              "{rom}"
+            ],
+            "dataDir": "saves",
+            "emulatorDir": "emulators/openarcadeloader",
+            "executable": "arcade-loader.exe",
+            "files": [
+              {
+                "path": "rua-options/aspect-on.yaml",
+                "text": "env:\n  WAL_KEEP_ASPECT_RATIO: \"1\"\n"
+              },
+              {
+                "path": "rua-options/aspect-off.yaml",
+                "text": "env:\n  WAL_KEEP_ASPECT_RATIO: \"0\"\n"
+              },
+              {
+                "path": "rua-options/freeplay-on.yaml",
+                "text": "env:\n  WAL_FREEPLAY: \"1\"\n"
+              },
+              {
+                "path": "rua-options/freeplay-off.yaml",
+                "text": "env:\n  WAL_FREEPLAY: \"0\"\n"
+              },
+              {
+                "path": "rua-options/scaling-0.yaml",
+                "text": "env:\n  WAL_SCALING: \"0\"\n"
+              },
+              {
+                "path": "rua-options/scaling-fsr.yaml",
+                "text": "env:\n  WAL_SCALING: \"fsr\"\n"
+              },
+              {
+                "path": "rua-options/scaling-sharp.yaml",
+                "text": "env:\n  WAL_SCALING: \"sharp\"\n"
+              },
+              {
+                "path": "rua-options/shader-0.yaml",
+                "text": "env:\n  WAL_SHADER: \"0\"\n"
+              },
+              {
+                "path": "rua-options/shader-crt.yaml",
+                "text": "env:\n  WAL_SHADER: \"crt\"\n"
+              },
+              {
+                "path": "rua-options/shader-crt-curved.yaml",
+                "text": "env:\n  WAL_SHADER: \"crt-curved\"\n"
+              },
+              {
+                "path": "rua-options/shader-scanlines.yaml",
+                "text": "env:\n  WAL_SHADER: \"scanlines\"\n"
+              },
+              {
+                "path": "rua-options/fsr_sharpness-0.yaml",
+                "text": "env:\n  WAL_FSR_SHARPNESS: \"0\"\n"
+              },
+              {
+                "path": "rua-options/fsr_sharpness-25.yaml",
+                "text": "env:\n  WAL_FSR_SHARPNESS: \"25\"\n"
+              },
+              {
+                "path": "rua-options/fsr_sharpness-50.yaml",
+                "text": "env:\n  WAL_FSR_SHARPNESS: \"50\"\n"
+              },
+              {
+                "path": "rua-options/fsr_sharpness-80.yaml",
+                "text": "env:\n  WAL_FSR_SHARPNESS: \"80\"\n"
+              },
+              {
+                "path": "rua-options/fsr_sharpness-100.yaml",
+                "text": "env:\n  WAL_FSR_SHARPNESS: \"100\"\n"
+              },
+              {
+                "path": "rua-options/crt_lines-224.yaml",
+                "text": "env:\n  WAL_CRT_LINES: \"224\"\n"
+              },
+              {
+                "path": "rua-options/crt_lines-240.yaml",
+                "text": "env:\n  WAL_CRT_LINES: \"240\"\n"
+              },
+              {
+                "path": "rua-options/crt_lines-288.yaml",
+                "text": "env:\n  WAL_CRT_LINES: \"288\"\n"
+              },
+              {
+                "path": "rua-options/crt_lines-360.yaml",
+                "text": "env:\n  WAL_CRT_LINES: \"360\"\n"
+              },
+              {
+                "path": "rua-options/crt_lines-480.yaml",
+                "text": "env:\n  WAL_CRT_LINES: \"480\"\n"
+              },
+              {
+                "path": "rua-options/crt_lines-540.yaml",
+                "text": "env:\n  WAL_CRT_LINES: \"540\"\n"
+              },
+              {
+                "path": "rua-options/mouse_guns-on.yaml",
+                "text": "input:\n  guns_mouse: true\n"
+              },
+              {
+                "path": "rua-options/mouse_guns-off.yaml",
+                "text": "input:\n  guns_mouse: false\n"
+              },
+              {
+                "path": "rua-options/crosshair-on.yaml",
+                "text": "env:\n  WAL_CROSSHAIR: \"1\"\n"
+              },
+              {
+                "path": "rua-options/crosshair-off.yaml",
+                "text": "env:\n  WAL_CROSSHAIR: \"0\"\n"
+              },
+              {
+                "path": "rua-options/keyboard-on.yaml",
+                "text": "input:\n  keyboard_enabled: true\n"
+              },
+              {
+                "path": "rua-options/keyboard-off.yaml",
+                "text": "input:\n  keyboard_enabled: false\n"
+              },
+              {
+                "path": "rua-options/splitscreen-off.yaml",
+                "text": "env:\n  WAL_SPLITSCREEN: \"off\"\n"
+              },
+              {
+                "path": "rua-options/splitscreen-vertical.yaml",
+                "text": "env:\n  WAL_SPLITSCREEN: \"vertical\"\n"
+              },
+              {
+                "path": "rua-options/splitscreen-horizontal.yaml",
+                "text": "env:\n  WAL_SPLITSCREEN: \"horizontal\"\n"
+              },
+              {
+                "path": "rua-options/splitscreen-monitors.yaml",
+                "text": "env:\n  WAL_SPLITSCREEN: \"monitors\"\n"
+              },
+              {
+                "path": "rua-options/splitscreen_players-2.yaml",
+                "text": "env:\n  WAL_SPLITSCREEN_PLAYERS: \"2\"\n"
+              },
+              {
+                "path": "rua-options/splitscreen_players-3.yaml",
+                "text": "env:\n  WAL_SPLITSCREEN_PLAYERS: \"3\"\n"
+              },
+              {
+                "path": "rua-options/splitscreen_players-4.yaml",
+                "text": "env:\n  WAL_SPLITSCREEN_PLAYERS: \"4\"\n"
+              },
+              {
+                "path": "defender-exclusion-declined.txt",
+                "text": "RUA made this file so Open Arcade Loader doesn't ask to leave its games out of Windows Defender's scans.\nDelete it to be asked: that needs an administrator, and Defender stops checking games opened from .squashfs files.\n"
+              },
+              {
+                "path": "defender-volume-exclusion-declined.txt",
+                "text": "RUA made this file so Open Arcade Loader doesn't ask to leave its games out of Windows Defender's scans.\nDelete it to be asked: that needs an administrator, and Defender stops checking games opened from .squashfs files.\n"
+              }
+            ],
+            "id": "openarcadeloader",
+            "keep": [
+              "userprofiles",
+              "data",
+              "bezels",
+              "defender-exclusion-added.txt",
+              "defender-volume-exclusion-added.txt"
+            ],
+            "name": "Open Arcade Loader",
+            "settings": [
+              {
+                "choices": [
+                  {
+                    "name": "On",
+                    "value": "on"
+                  },
+                  {
+                    "args": [
+                      "--no-bezel"
+                    ],
+                    "name": "Off",
+                    "value": "off"
+                  }
+                ],
+                "description": "The game's own artwork around the picture. Off: plain black.",
+                "group": "GENERAL SETTINGS",
+                "id": "openarcadeloader_bezel",
+                "name": "BEZEL"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/aspect-on.yaml"
+                    ],
+                    "name": "On",
+                    "value": "on"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/aspect-off.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "off"
+                  }
+                ],
+                "description": "For games whose picture the loader scales to the screen: keep its shape, or stretch it.",
+                "group": "GENERAL SETTINGS",
+                "id": "openarcadeloader_aspect",
+                "name": "KEEP ASPECT RATIO"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/freeplay-on.yaml"
+                    ],
+                    "name": "On",
+                    "value": "on"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/freeplay-off.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "off"
+                  }
+                ],
+                "description": "Games start without coins, where the loader can set it.",
+                "group": "GENERAL SETTINGS",
+                "id": "openarcadeloader_freeplay",
+                "name": "FREE PLAY"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/scaling-0.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/scaling-fsr.yaml"
+                    ],
+                    "name": "FSR",
+                    "value": "fsr"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/scaling-sharp.yaml"
+                    ],
+                    "name": "Sharp pixels",
+                    "value": "sharp"
+                  }
+                ],
+                "description": "FSR: upscaling and sharpening, for 3D games drawn at a low resolution. Sharp pixels: for 2D pixel art.",
+                "group": "SHADERS",
+                "id": "openarcadeloader_scaling",
+                "name": "SCALING"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/shader-0.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/shader-crt.yaml"
+                    ],
+                    "name": "CRT",
+                    "value": "crt"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/shader-crt-curved.yaml"
+                    ],
+                    "name": "CRT curved",
+                    "value": "crt-curved"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/shader-scanlines.yaml"
+                    ],
+                    "name": "Scanlines",
+                    "value": "scanlines"
+                  }
+                ],
+                "description": "A CRT or scanline look, after the scaling.",
+                "group": "SHADERS",
+                "id": "openarcadeloader_shader",
+                "name": "SHADER"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/fsr_sharpness-0.yaml"
+                    ],
+                    "name": "0% (softest)",
+                    "value": "0"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/fsr_sharpness-25.yaml"
+                    ],
+                    "name": "25%",
+                    "value": "25"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/fsr_sharpness-50.yaml"
+                    ],
+                    "name": "50%",
+                    "value": "50"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/fsr_sharpness-80.yaml"
+                    ],
+                    "name": "80%",
+                    "value": "80"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/fsr_sharpness-100.yaml"
+                    ],
+                    "name": "100% (sharpest)",
+                    "value": "100"
+                  }
+                ],
+                "description": "FSR's sharpening, with SCALING set to FSR.",
+                "group": "SHADERS",
+                "id": "openarcadeloader_fsr_sharpness",
+                "name": "FSR SHARPNESS"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crt_lines-224.yaml"
+                    ],
+                    "name": "224",
+                    "value": "224"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crt_lines-240.yaml"
+                    ],
+                    "name": "240",
+                    "value": "240"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crt_lines-288.yaml"
+                    ],
+                    "name": "288",
+                    "value": "288"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crt_lines-360.yaml"
+                    ],
+                    "name": "360",
+                    "value": "360"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crt_lines-480.yaml"
+                    ],
+                    "name": "480",
+                    "value": "480"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crt_lines-540.yaml"
+                    ],
+                    "name": "540",
+                    "value": "540"
+                  }
+                ],
+                "description": "How many scanlines the CRT shaders draw. Fewer lines: a stronger effect.",
+                "group": "SHADERS",
+                "id": "openarcadeloader_crt_lines",
+                "name": "CRT LINES"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/mouse_guns-on.yaml"
+                    ],
+                    "name": "On",
+                    "value": "on"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/mouse_guns-off.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "off"
+                  }
+                ],
+                "description": "In gun games, mice aim as guns for the players without a light gun.",
+                "group": "CONTROLS",
+                "id": "openarcadeloader_mouse_guns",
+                "name": "MOUSE AS GUN"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crosshair-on.yaml"
+                    ],
+                    "name": "On",
+                    "value": "on"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/crosshair-off.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "off"
+                  }
+                ],
+                "description": "In gun games able to show them, each player's crosshair.",
+                "group": "CONTROLS",
+                "id": "openarcadeloader_crosshair",
+                "name": "CROSSHAIRS"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/keyboard-on.yaml"
+                    ],
+                    "name": "On",
+                    "value": "on"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/keyboard-off.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "off"
+                  }
+                ],
+                "description": "Play with the keyboard too: 5 coin, 1 start, arrows, Ctrl, Alt, Space and Shift.",
+                "group": "CONTROLS",
+                "id": "openarcadeloader_keyboard",
+                "name": "KEYBOARD"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/splitscreen-off.yaml"
+                    ],
+                    "name": "Off",
+                    "value": "off"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/splitscreen-vertical.yaml"
+                    ],
+                    "name": "Vertical",
+                    "value": "vertical"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/splitscreen-horizontal.yaml"
+                    ],
+                    "name": "Horizontal",
+                    "value": "horizontal"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/splitscreen-monitors.yaml"
+                    ],
+                    "name": "2 monitors",
+                    "value": "monitors"
+                  }
+                ],
+                "description": "For games able to link on one PC, such as Mario Kart Arcade GP DX.",
+                "group": "SPLITSCREEN",
+                "id": "openarcadeloader_splitscreen",
+                "name": "SPLITSCREEN"
+              },
+              {
+                "choices": [
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/splitscreen_players-2.yaml"
+                    ],
+                    "name": "2",
+                    "value": "2"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/splitscreen_players-3.yaml"
+                    ],
+                    "name": "3",
+                    "value": "3"
+                  },
+                  {
+                    "args": [
+                      "--profile",
+                      "rua-options/splitscreen_players-4.yaml"
+                    ],
+                    "name": "4",
+                    "value": "4"
+                  }
+                ],
+                "description": "How many players share the screen.",
+                "group": "SPLITSCREEN",
+                "id": "openarcadeloader_splitscreen_players",
+                "name": "SPLITSCREEN PLAYERS"
+              }
+            ],
+            "source": {
+              "asset": "open-arcade-loader-win64-full.zip",
+              "prerelease": false,
+              "repo": "openarcadeloader/openarcadeloader",
+              "type": "github-release"
+            },
+            "version": "latest"
+          }
+        ],
+        "moreSystems": [
+          {
+            "name": "Adrenaline Arcade",
+            "systemId": "adrenaline"
+          },
+          {
+            "name": "Arcade PC",
+            "systemId": "arcadepc"
+          },
+          {
+            "name": "eX-Board",
+            "systemId": "exboard"
+          },
+          {
+            "name": "Global VR",
+            "systemId": "globalvr"
+          },
+          {
+            "name": "IGS PC",
+            "systemId": "igspc"
+          },
+          {
+            "name": "Konami PC Based",
+            "systemId": "konamipc"
+          },
+          {
+            "name": "Namco System ES3",
+            "systemId": "namcoes3"
+          },
+          {
+            "name": "NESiCAxLive",
+            "systemId": "nesicax"
+          },
+          {
+            "name": "NESiCAxLive2",
+            "systemId": "nesicax2"
+          },
+          {
+            "name": "Raw Thrills",
+            "systemId": "rawthrills"
+          },
+          {
+            "name": "Sega ALLS",
+            "systemId": "segaalls"
+          },
+          {
+            "name": "Sega Europa-R",
+            "systemId": "segaer"
+          },
+          {
+            "name": "Sega Nu",
+            "systemId": "seganu"
+          },
+          {
+            "name": "Sega RingEdge",
+            "systemId": "segare"
+          },
+          {
+            "name": "Sega RingWide",
+            "systemId": "segarw"
+          },
+          {
+            "name": "Taito Type X2",
+            "systemId": "typex2"
+          },
+          {
+            "name": "UNIS Arcade Machines",
+            "systemId": "unis"
+          },
+          {
+            "name": "Wahlap Arcade Machines",
+            "systemId": "wahlap"
+          }
+        ],
+        "requiresBios": false,
+        "romExtensions": [
+          ".squashfs",
+          ".windowsloader",
+          ".linuxloader"
+        ],
+        "systemId": "typex",
+        "systemName": "Taito Type X"
+      },
+      "schemaVersion": "1.0",
+      "status": "experimental",
+      "subcategory": "arcade",
+      "version": "0.1.0",
+      "warnings": [
+        "Bring your own games. Each is a .squashfs image of the game's folder, or the folder itself, with a <gameid>.windowsloader (or .linuxloader) file in it naming the program to start. Batocera's .wsquashfs games don't work as they are.",
+        ".squashfs games need WinFsp (free, from https://winfsp.dev). Without it they close straight away; games in plain folders don't need it.",
+        "RetroBat's own Lindbergh system keeps its own loader.",
+        "Set up wheels, guns and buttons in the loader's own window: emulators\\openarcadeloader\\arcade-loader.exe."
+      ]
+    },
+    {
+      "category": "emulators",
       "description": "PlayStation 5 for RetroBat, set up as its own system with its own ROM folder. RUA downloads KytyPS5 from its official GitHub releases. Each game is a dumped PKG unpacked into a folder whose name ends in .ps5, such as roms\\ps5\\Some Game.ps5, the way RetroBat's PS4 system uses .ps4 folders; RUA starts KytyPS5 with the game's eboot.bin.",
       "id": "ps5",
       "name": "PS5",
@@ -4027,6 +4698,6 @@
       ]
     }
   ],
-  "schema": 2,
-  "sequence": 8
+  "schema": 3,
+  "sequence": 9
 }
