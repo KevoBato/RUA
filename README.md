@@ -499,3 +499,16 @@ MIT licence), only to link to RUA's GitHub page.
   `emulators\<emulator>\user`. Taken from their build scripts and source;
   not yet run with real builds.
 - The original spec this was written to (`UA_Spec.md`, v0.1.1-draft) is not in the repo.
+
+## Credits
+
+RUA only sets these up in RetroBat; the emulators and loaders are their
+developers' work. Thanks to:
+
+- **[aderumier](https://github.com/aderumier)** (Team Pixel Nostalgia), who
+  develops [Open Arcade Loader](https://github.com/openarcadeloader/openarcadeloader).
+- The teams behind [Eden](https://eden-emu.dev), [Ryujinx](https://ryujinx.app),
+  [Eglantine](https://github.com/Eglantine-Community/Eglantine),
+  [Lichii](https://github.com/zortos293/lichii) and
+  [KytyPS5](https://github.com/KytyPS5/KytyPS5).
+- The [RetroBat](https://www.retrobat.org) team, for RetroBat itself.
