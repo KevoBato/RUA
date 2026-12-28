@@ -6,7 +6,7 @@
   "subcategory": "arcade",
   "version": "0.1.0",
   "status": "experimental",
-  "description": "PC-based arcade games in RetroBat: Taito Type X and NESiCAxLive, Sega RingEdge, RingWide and Nu, Raw Thrills, Namco ES3 and more, each board as its own system. Windows games run directly on Windows and Linux ones through the Linux loader that comes with it, with controllers, wheels and light guns. RUA downloads Open Arcade Loader from its official GitHub releases.",
+  "description": "PC-based arcade games in RetroBat: Taito Type X and NESiCAxLive, Sega RingEdge, RingWide and Nu, Raw Thrills, Namco ES3 and more, each board as its own system. Windows games run directly on Windows and Linux ones through the Linux loader that comes with it, with controllers, wheels and light guns. Open Arcade Loader is developed by aderumier of Team Pixel Nostalgia; RUA downloads it from its official GitHub releases.",
   "retrobat": {
     "systemId": "typex",
     "systemName": "Taito Type X",
