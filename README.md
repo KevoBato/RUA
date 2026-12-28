@@ -254,6 +254,25 @@ into the emulator's settings from the pad's SDL3 layout.
   the game runs, RUA watches the pads and closes it when one holds Select +
   Start for half a second.
 
+## Control Center
+
+A panel over the running game, on every RetroBat system: back to the game,
+manual and map (if the game has them), screenshot, volume, mute and quit. It's
+off until you turn it on in Settings, with RetroBat closed. Then Select + B, or
+Ctrl + F12, opens it during a game.
+
+- No game is started through RUA for it, and no RetroBat program or launch
+  command is changed. A script in EmulationStation's `scripts\start` starts
+  `RUA.exe --control-center`, a hidden helper that waits for the buttons and
+  ends when EmulationStation does.
+- The game is paused while the panel is open. In an online game the others may
+  see you disconnect.
+- RetroBat's own in-game panel is turned off with RetroBat's own option, and
+  gets its old setting back when you turn RUA's off.
+- Emulators run as administrator can't be paused or closed by it.
+
+The code is in `src-tauri/src/center/`.
+
 ## RetroBat open or closed
 
 RUA works with RetroBat open. It won't install or uninstall an add-on while one
@@ -390,6 +409,11 @@ MIT licence), only to link to RUA's GitHub page.
 
 ## Checked, and not yet
 
+- 0.1.8: the Control Center, with its switch in Settings. In RetroBat 8.4.1
+  (RUIWORK), it opens over Crossy Road (Open Arcade Loader), Mario Kart World
+  (Eglantine) and Pokemon Violet (Eden) with Ctrl + F12, pauses the game and
+  goes back to it. Not yet tested: opening it with a pad, other emulators,
+  exclusive fullscreen, and a second screen.
 - 0.1.7: Open Arcade Loader, and add-ons with several systems (catalog format
   3). In RetroBat 8.4.1 (RUIWORK), Groove Coaster 2 and Crossy Road start from
   EmulationStation at 60 fps, as `.squashfs` images, and Luigi's Mansion Arcade

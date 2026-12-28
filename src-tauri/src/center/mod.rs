@@ -72,11 +72,12 @@ pub fn hook_file(paths: &RetroBatPaths) -> PathBuf {
     paths.es_dir().join("scripts").join("start").join(HOOK_FILE)
 }
 
-/// Finds RUA from its own place, so RetroBat can be moved.
+/// Finds RUA from its own place, so RetroBat can be moved. Does nothing when
+/// RUA was deleted, rather than have Windows show an error at every start.
 fn hook_contents() -> String {
     format!(
         "@rem Written by RUA (RetroBat Unofficial Add-ons): starts its Control Center\r\n\
-         @start \"\" /b \"%~dp0..\\..\\..\\..\\emulators\\{RUA_DIR}\\RUA.exe\" --control-center\r\n"
+         @if exist \"%~dp0..\\..\\..\\..\\emulators\\{RUA_DIR}\\RUA.exe\" start \"\" /b \"%~dp0..\\..\\..\\..\\emulators\\{RUA_DIR}\\RUA.exe\" --control-center\r\n"
     )
 }
 

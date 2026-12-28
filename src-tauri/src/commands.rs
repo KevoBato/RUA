@@ -105,6 +105,23 @@ pub fn bios_status(retrobat_root: String, manifest_json: String) -> Result<crate
     Ok(crate::bios::status(&RetroBatPaths::new(retrobat_root), &manifest))
 }
 
+/// Whether RUA's Control Center is on in this RetroBat.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn control_center_on(retrobat_root: String) -> bool {
+    crate::center::is_on(&RetroBatPaths::new(retrobat_root))
+}
+
+/// Turns the Control Center on or off. RetroBat must be closed.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn set_control_center(retrobat_root: String, on: bool) -> Result<bool, String> {
+    if !detect_retrobat_install(retrobat_root.clone()) {
+        return Err("there's no RetroBat in that folder".into());
+    }
+    let paths = RetroBatPaths::new(retrobat_root);
+    if on { crate::center::turn_on(&paths) } else { crate::center::turn_off(&paths) }.map_err(|e| e.to_string())?;
+    Ok(crate::center::is_on(&paths))
+}
+
 /// Opens RUA's GitHub page in the default browser. The address is fixed here,
 /// so the UI can't open anything else.
 #[cfg_attr(feature = "tauri-app", tauri::command)]

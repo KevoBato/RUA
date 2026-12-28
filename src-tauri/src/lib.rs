@@ -170,6 +170,8 @@ pub fn run() {
             commands::bios_status,
             commands::open_bios_folder,
             commands::open_project_page,
+            commands::control_center_on,
+            commands::set_control_center,
             load_catalog,
             check_app_update,
             apply_app_update,

@@ -923,8 +923,39 @@ function settingsPage() {
           el("button", { class: "btn", type: "button", on: { click: browse } }, icon("folder"), "Browse…"),
           el("button", { class: "btn primary", type: "button", on: { click: save } }, "Check"))),
       note),
+    state.retrobatOk && controlCenterPanel(),
     aboutPanel(),
   ];
+}
+
+function controlCenterPanel() {
+  const box = el("input", { type: "checkbox", disabled: true });
+  const word = el("span", {}, "Off");
+  const note = el("p", { class: "note", style: { margin: "10px 0 0" } });
+  const show = (on) => { box.checked = on; word.textContent = on ? "On" : "Off"; };
+  const say = (text, bad) => { note.className = bad ? "bad" : "note"; note.textContent = text; };
+  const root = state.retrobatRoot;
+  call("control_center_on", { retrobatRoot: root })
+    .then((on) => { show(on); box.disabled = false; })
+    .catch((e) => say(errorText(e), true));
+  box.addEventListener("change", async () => {
+    const want = box.checked;
+    box.disabled = true;
+    try {
+      show(await call("set_control_center", { retrobatRoot: root, on: want }));
+      say(want ? "It's there the next time you start RetroBat." : "It's off, and RetroBat's own panel is as it was.");
+    } catch (e) {
+      show(!want);
+      say(`Couldn't change it: ${errorText(e)}. If you opened RUA from RetroBat, close both and start RUA.exe from emulators\\rua.`, true);
+    }
+    box.disabled = false;
+  });
+  return el("div", { class: "panel", style: { maxWidth: "720px" } },
+    el("h3", {}, "Control Center ", el("span", { class: "tag status-experimental" }, "Experimental")),
+    el("p", {}, "A panel over any game: go back, manual, map, screenshot, volume, or quit. The game is paused while it's open."),
+    el("p", { class: "note" }, "Open it with Select + B, or Ctrl + F12. It takes the place of RetroBat's own in-game panel."),
+    el("label", { class: "toggle" }, box, el("span", { class: "knob" }), word),
+    note);
 }
 
 function aboutPanel() {

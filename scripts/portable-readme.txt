@@ -14,8 +14,13 @@ What RUA writes
   system folder is system\es_menu\RUA.menu (the menu entry), which it puts back
   whenever it starts, since RetroBat updates can remove it.
 
+  The Control Center (off unless you turn it on in Settings) adds
+  emulationstation\.emulationstation\scripts\start\rua-control-center.bat
+  and turns RetroBat's own in-game panel off.
+
 Remove
-  Delete RetroBat\emulators\rua and RetroBat\system\es_menu\RUA.menu.
+  If the Control Center is on, turn it off in RUA's Settings first. Then
+  delete RetroBat\emulators\rua and RetroBat\system\es_menu\RUA.menu.
 
 Needs Windows 10 or 11 (64-bit) with the Microsoft Edge WebView2 Runtime,
 which Windows 10 and 11 normally already have.
