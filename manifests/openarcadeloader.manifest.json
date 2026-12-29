@@ -113,6 +113,7 @@
           "userprofiles",
           "data",
           "bezels",
+          "launcher.local.yaml",
           "defender-exclusion-added.txt",
           "defender-volume-exclusion-added.txt"
         ],

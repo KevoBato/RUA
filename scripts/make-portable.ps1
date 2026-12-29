@@ -14,6 +14,7 @@ Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 $ruaDir = New-Item -ItemType Directory -Force (Join-Path $stage "emulators\rua")
 Copy-Item src-tauri\target\release\RUA.exe $ruaDir
 Copy-Item scripts\portable-readme.txt (Join-Path $ruaDir "README.txt")
+Copy-Item LICENSE (Join-Path $ruaDir "LICENSE.txt")
 
 $zip = Join-Path $root "dist\RUA-portable-$version.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue

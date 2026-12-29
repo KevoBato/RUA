@@ -1,8 +1,9 @@
 
 [package]
 name = "rua-core"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2021"
+license = "GPL-3.0-only"
 description = "RetroBat Unofficial Add-ons (RUA) core engine"
 
 [lib]

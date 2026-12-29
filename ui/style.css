@@ -568,7 +568,8 @@ input { font: inherit; color: inherit; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .facts div:first-child { border-top: 0; padding-top: 0; }
 .facts dt { color: var(--muted); }
-.facts dd { margin: 0; font-weight: 600; text-align: right; word-break: break-all; }
+.facts dt { flex: none; }
+.facts dd { margin: 0; min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 
 .warn-list { list-style: none; padding: 0; margin: 0; }
 .warn-list li { display: flex; gap: 10px; padding: 8px 0; color: #e9d6ab; line-height: 1.45; }

@@ -112,7 +112,7 @@ pub fn check(exe: Option<&Path>) -> AppUpdate {
     out
 }
 
-/// Takes `emulators/rua/RUA.exe` (and its README) out of the release zip.
+/// Takes `emulators/rua/RUA.exe` (and its README and license) out of the release zip.
 fn extract(zip_path: &Path, dir: &Path) -> Result<PathBuf, String> {
     let mut archive = zip::ZipArchive::new(File::open(zip_path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let new_exe = dir.join("RUA.exe.new");
@@ -126,11 +126,13 @@ fn extract(zip_path: &Path, dir: &Path) -> Result<PathBuf, String> {
         let mut out = File::create(&new_exe).map_err(|e| e.to_string())?;
         io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
     }
-    let readme = find(&archive, "emulators/rua/README.txt");
-    if let Some(mut entry) = readme.and_then(|n| archive.by_name(&n).ok()) {
-        let mut text = Vec::new();
-        if entry.read_to_end(&mut text).is_ok() {
-            let _ = fs::write(dir.join("README.txt"), text);
+    for text_file in ["README.txt", "LICENSE.txt"] {
+        let name = find(&archive, &format!("emulators/rua/{text_file}"));
+        if let Some(mut entry) = name.and_then(|n| archive.by_name(&n).ok()) {
+            let mut text = Vec::new();
+            if entry.read_to_end(&mut text).is_ok() {
+                let _ = fs::write(dir.join(text_file), text);
+            }
         }
     }
     Ok(new_exe)

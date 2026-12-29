@@ -314,10 +314,14 @@ const SYSTEM_ART = {
   switch2: { logo: true, tint: ["#e60012", "#5b5f6b"], bg: "radial-gradient(110% 65% at 50% 38%, #4a4d55 0%, #2a2c31 42%, #141518 80%, #0a0a0c 100%), #141518", glow: "#e6001240" },
   // PlayStation blue
   ps5: { logo: true, tint: ["#0070d1", "#2f8fff"], bg: "radial-gradient(120% 70% at 50% 38%, #2f8fff 0%, #0070d1 36%, #003791 74%, #00133a 100%)" },
+  // add-ons with many arcade systems: teal, with a joystick of RUA's own
+  arcade: { logo: true, tint: ["#14b8a6", "#7c3aed"], bg: "radial-gradient(120% 70% at 50% 38%, #1fb8a5 0%, #0f766e 38%, #1e2a63 78%, #0b0a24 100%)" },
 };
 
+const artId = (m) => systemsOf(m).length > 1 ? m.subcategory : m.retrobat.systemId;
+
 function artMark(m, backdrop) {
-  const id = systemsOf(m).length > 1 ? m.subcategory : m.retrobat.systemId;
+  const id = artId(m);
   const text = () => el("div", {
     class: "art-system",
     // fit the system name on one line of a poster (about 140px wide)
@@ -336,7 +340,7 @@ function hue(id) {
 }
 
 function art(m, { name = true, backdrop = false } = {}) {
-  const own = SYSTEM_ART[m.retrobat.systemId];
+  const own = SYSTEM_ART[artId(m)];
   const h = hue(m.id);
   const node = el("div", {
     class: (backdrop ? "art backdrop" : "art") + (own ? " themed" : ""),

@@ -24,3 +24,7 @@ Remove
 
 Needs Windows 10 or 11 (64-bit) with the Microsoft Edge WebView2 Runtime,
 which Windows 10 and 11 normally already have.
+
+License
+  RUA is free software under the GNU General Public License v3.0 (see
+  LICENSE.txt). Source code: https://github.com/KevoBato/RUA

@@ -8,6 +8,7 @@
 [![Downloads](https://img.shields.io/github/downloads/KevoBato/RUA/total?color=ff5402)](https://github.com/KevoBato/RUA/releases)
 ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-2a1200)
 ![RetroBat 8.x](https://img.shields.io/badge/RetroBat-8.x-2a1200)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2a1200)](LICENSE)
 ![Built with Tauri and Rust](https://img.shields.io/badge/built%20with-Tauri%20%2B%20Rust-2a1200)
 
 <a href="https://github.com/KevoBato/RUA/releases"><img src="https://img.shields.io/github/v/release/KevoBato/RUA?include_prereleases&sort=semver&style=for-the-badge&logo=windows&logoColor=white&label=Download%20RUA&color=ff5402" alt="Download RUA" height="48"></a>
@@ -33,9 +34,9 @@ RetroBat expects, and updates and uninstalls them.
 | **Open Arcade Loader** | 19 arcade systems, for Windows and Linux arcade games | [Open Arcade Loader](https://github.com/openarcadeloader/openarcadeloader) by [aderumier](https://github.com/aderumier) (Team Pixel Nostalgia) |
 
 > [!NOTE]
-> RUA is a pre-release: tested in RetroBat 8.4.1, not yet with real keys,
-> firmware and games. RUA never ships BIOS, firmware, keys or games; you supply
-> your own.
+> RUA is a pre-release, tested in RetroBat 8.4.1 with a few real games per
+> add-on ([what works, and what isn't checked yet](#checked-and-not-yet)). RUA
+> never ships BIOS, firmware, keys or games; you supply your own.
 
 ## Screenshots
 
@@ -57,17 +58,23 @@ RUA is portable: nothing to install.
    RetroBat's own *RetroBat* system, so from then on you can start it from
    EmulationStation too.
 
+`RUA.exe` isn't code-signed, so Windows SmartScreen may warn about it the first
+time. Only download it from this repo's
+[releases](https://github.com/KevoBato/RUA/releases); each one lists its zip's
+SHA-256.
+
 RUA keeps its data in `emulators\rua\data`. Its only file inside RetroBat's
 `system` folder is `system\es_menu\RUA.menu` (the menu entry); a RetroBat
 update can remove it, and RUA puts it back each time it starts. To remove RUA,
-delete `emulators\rua` and that one file.
+uninstall its add-ons and turn the Control Center off in Settings (if it's on),
+then delete `emulators\rua` and that one file.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `schemas/manifest.schema.json` | JSON Schema (draft 2020-12) for add-on manifests, `schemaVersion: "1.0"` |
-| `manifests/` | Add-on manifests: `switch.manifest.json` (Eden, Ryujinx) and `switch2.manifest.json` (Eglantine, Lichii) |
+| `manifests/` | The add-on manifests: Switch, Switch 2, PS5 and Open Arcade Loader |
 | `catalog/` | The signed catalog built from them (`catalog.json`, `catalog.json.sig`) |
 | `src-tauri/examples/rua-sign.rs` | The maintainer's signing tool (key pair, catalog, release zip) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
@@ -96,7 +103,8 @@ delete `emulators\rua` and that one file.
   EmulationStation to reload.
 - `verifier.rs`: SHA-256 comparison, RAM/VRAM pre-flight, BIOS hint presence checks.
 - `rollback.rs`: backup and rollback plans under `user/rua/backups/<id>/<timestamp>/`.
-- `commands.rs`: the functions the UI will call (Tauri commands with the
+- `center/`: the Control Center.
+- `commands.rs`: the functions the UI calls (Tauri commands with the
   `tauri-app` feature).
 
 ## Rules RUA keeps
@@ -109,7 +117,9 @@ delete `emulators\rua` and that one file.
   write (another build's `es_systems_ps5.cfg`), and a system already defined
   in one is taken as RetroBat's.
 - Never ships BIOS, firmware, keys or games: users supply their own.
-- Every download is checked against the manifest's SHA-256 before it is used.
+- Every download is checked against the SHA-256 GitHub lists for it before it is
+  used. Eden's and Ryujinx's sites list none, so those come only from the
+  official sites, over HTTPS.
 
 ## Building
 
@@ -135,9 +145,7 @@ cargo test
 ```
 
 Tauri sits behind the `tauri-app` feature, which `tauri.conf.json` turns on for
-`tauri dev` and `tauri build`. The app can list the add-ons, check the RetroBat
-folder (Settings), preview an install plan and an add-on's `es_systems_<system>.cfg`
-(Developer). It doesn't install anything yet.
+`tauri dev` and `tauri build`.
 
 ## Add-ons with several emulators
 
@@ -400,6 +408,7 @@ To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
 - `switch.svg`, `switch2.svg`: from RetroBat's Carbon theme (es-theme-carbon,
   by f.caruso, based on Carbon by Rookervik and simple by Nils Bonenberger).
 - `ps5.svg`: `ps5-w.svg` from Team PixN's Carbon-PixN theme (GPL-3.0).
+- `arcade.svg`: drawn for RUA.
 
 The logos are trademarks of Nintendo and Sony and are only used to name the
 systems. RUA isn't made or endorsed by either.
@@ -409,96 +418,34 @@ MIT licence), only to link to RUA's GitHub page.
 
 ## Checked, and not yet
 
-- 0.1.8: the Control Center, with its switch in Settings. In RetroBat 8.4.1
-  (RUIWORK), it opens over Crossy Road (Open Arcade Loader), Mario Kart World
-  (Eglantine) and Pokemon Violet (Eden) with Ctrl + F12, pauses the game and
-  goes back to it. Not yet tested: opening it with a pad, other emulators,
-  exclusive fullscreen, and a second screen.
-- 0.1.7: Open Arcade Loader, and add-ons with several systems (catalog format
-  3). In RetroBat 8.4.1 (RUIWORK), Groove Coaster 2 and Crossy Road start from
-  EmulationStation at 60 fps, as `.squashfs` images, and Luigi's Mansion Arcade
-  from a plain folder, with a controller. Linux games only as a dry
-  run. The packaged RUA opens and fetches the signed catalog.
-- 0.1.6: the sidebar box that offers a new RUA fits its button (it was cut off,
-  with a scrollbar). Checked with test data in a browser; the packaged RUA
-  starts against RetroBat 8.4.1 (RUIWORK).
-- 0.1.5: the new look, with the same launching and installing as 0.1.4. The
-  packaged RUA starts against RetroBat 8.4.1 (RUIWORK). A PS5 game started
-  from EmulationStation in KytyPS5, played with an Xbox One S pad over
-  Bluetooth, and closed on Select + Start held for half a second (a quick tap
-  does nothing). Not yet tested: every button in game, the control options with
-  a pad, and Lichii's new options.
-- 0.1.4, tested in RetroBat 8.4.1 (RUIWORK): updating Switch 2 and
-  reinstalling PS5 wrote `es_systems_switch2.cfg`, `es_systems_ps5.cfg` and
-  their `es_features_*.cfg`, and EmulationStation loaded both systems from
-  them. With an Xbox One S pad over Bluetooth, Mario Kart World started from
-  EmulationStation got the pad as player 1 (RetroBat's Eden layout) and
-  drove, and Select + Start went straight back to EmulationStation. Options picked for
-  the system (no speed limit, FSR sharpness, DLSS quality) reached Eglantine's
-  `qt-config.ini` while a game's own choices stayed.
-- 0.1.3, tested in RetroBat 8.4.1 (RUIWORK) with real keys and firmware
-  22.1.0 and real games. RUA copied the keys and firmware into Eden and
-  Ryujinx (238 firmware files each). Pokémon Violet (`.xci`) boots in Eden,
-  started from EmulationStation, and in Ryujinx. Mario Kart World as an
-  unpacked `.sw2` folder plays in Eglantine, started from EmulationStation, and
-  reaches its title screen in Lichii. The Switch 2 and PS5 options show in
-  EmulationStation's advanced system options; choices made there reached the
-  emulators (Eglantine's `qt-config.ini`, KytyPS5's command line). PS5 was
-  installed and launched with a stand-in game only, as no PS5 dump was at hand.
-- Switch, tested in RetroBat 8.4.1 (RUIWORK): installed Eden v0.2.1 and
-  Ryujinx 1.4.0 from their official sites in 13 seconds, keeping RetroBat's
-  `emulators\eden\user` and `Configure Ryujinx.bat`. With stand-in key and
-  firmware files in `bios\switch`, both emulators got them in the right places
-  (Ryujinx's as `<id>.nca\00`). From EmulationStation's Switch system, RetroBat's
-  own emulatorLauncher started Eden, and Ryujinx when picked, from the installed
-  folders (both then asked for keys, as there were none; Ryujinx used
-  `saves\switch\ryujinx\portable`). Uninstall put both folders back as RetroBat
-  had them. No real keys, firmware or games were used.
-- 0.1.2, tested in RUIWORK: a 0.1.0 build with the updater found 0.1.2 on
-  GitHub, downloaded and checked it, swapped itself and restarted as 0.1.2
-  (`RUA.exe` matches the release build; `RUA.exe.old` was removed). The online
-  catalog was fetched and checked. Reinstalling Switch was refused while
-  `eden.exe` was open. With RetroBat open, installing Switch 2 made its system
-  appear in EmulationStation and uninstalling it made it go, without restarting
-  RetroBat. (The first try, 0.1.1, couldn't update to itself: Windows
-  PowerShell's `Compress-Archive` had written its zip with backslash paths.)
-- Switch 2 uninstalled from the app: emulators, launch table, system file and
-  backups gone, `roms\switch2` kept. Update/Reinstall showed "Reinstall, up to
-  date" for the installed Switch 2 and Switch.
-- Tested in RetroBat 8.4.1: portable `RUA.exe` in `emulators\rua` finds RetroBat,
-  writes `RUA.menu`, shows up in the RetroBat system (107 entries), and RetroBat's
-  own emulatorLauncher starts it from there.
-- Checked against RetroBat 8.4.1: `%HOME%` and `~` are its `emulationstation` folder,
-  so the generated `~\..\roms\<system>` and `%HOME%\..\emulators\...` paths match
-  RetroBat's own es_systems.cfg, and RetroBat's EmulationStation loads
-  `es_systems_rua.cfg` next to it: a test system written in RUA's format showed
-  up as a visible system with its game (checked through ES's local API,
-  `http://127.0.0.1:1234/systems`).
-- Installed for real in RetroBat 8.4.1 (RUIWORK): Eglantine `daily-20261218`
-  and Lichii `build-715` (2026.12.1) from GitHub, checksums matching GitHub's.
-  From EmulationStation, RUA started each with a stand-in game file: both opened
-  portable (all their data in `emulators\<emulator>\user`) and reported the
-  file's bad header, so they got the game path. Eglantine's first start asked
-  to import another Eden install's data; RUA now makes `user\config` at install,
-  which is what that prompt checks for (not yet re-tested on a fresh install).
-  No real game or keys were used.
-- Not checked yet with real keys, firmware and games: fullscreen, and that the
-  copied keys and firmware load (Ryujinx's firmware layout is from its source).
-- Tested in RetroBat 8.4.1 with stand-in programs for Eglantine and Lichii:
-  EmulationStation shows the Switch 2 system (with the theme's own Switch 2 art),
-  runs `RUA.exe --launch`, and RUA starts Eglantine by default and Lichii when
-  it's picked, each with the game path as one argument, in its own folder.
-- The Switch 2 add-on's sources are the projects' own GitHub releases:
-  [Eglantine](https://github.com/Eglantine-Community/Eglantine) (newest daily
-  build, `eglantine_daily-*_windows-x86_64.zip`) and
-  [Lichii](https://github.com/zortos293/lichii) (newest stable release,
-  `lichii-windows-x86_64.zip`). RUA checks each download against the SHA-256
-  GitHub lists for it. Both zips hold the program at the top level; both take
-  `-f -g <game>` (fullscreen, game), and both run portable when a `user` folder
-  sits next to the exe, so their saves, settings and keys stay in
-  `emulators\<emulator>\user`. Taken from their build scripts and source;
-  not yet run with real builds.
-- The original spec this was written to (`UA_Spec.md`, v0.1.1-draft) is not in the repo.
+Everything here was in RetroBat 8.4.1. RUA is a pre-release: the full history
+of what was tried is in the [release notes](https://github.com/KevoBato/RUA/releases).
+
+**Works**
+
+- Installing all four add-ons from their current releases (2026-12-29: Open
+  Arcade Loader v0.51, KytyPS5 2026-12-04, Eden v0.2.1, Ryujinx 1.4.0,
+  Eglantine daily-20261228, Lichii build-861), checked in a stand-in RetroBat
+  folder without starting games.
+- Uninstalling Switch and Switch 2, which keeps games, and RUA updating itself.
+- Games started from EmulationStation, with real keys and firmware where they
+  need them: Pokemon Violet (Eden; Ryujinx boots it too), Mario Kart World
+  (Eglantine; Lichii reaches the title screen), a PS5 game in KytyPS5, and
+  Groove Coaster 2, Crossy Road and Luigi's Mansion Arcade (Open Arcade Loader
+  v0.42).
+- An Xbox One S pad over Bluetooth in Eglantine and KytyPS5, and Select + Start
+  to quit (held for half a second in KytyPS5).
+- The Control Center with Ctrl + F12, over Crossy Road, Mario Kart World and
+  Pokemon Violet.
+
+**Not checked yet**
+
+- Opening the Control Center with a pad, or over other emulators, exclusive
+  fullscreen or a second screen.
+- Every button in game, the control options (dead zone, controller type...)
+  with a pad, and most of Lichii's options.
+- Games in Open Arcade Loader v0.51, and its Linux games beyond a dry run.
+- Other pads, wheels and light guns, and RetroBat versions other than 8.4.1.
 
 ## Credits
 
@@ -512,3 +459,15 @@ developers' work. Thanks to:
   [Lichii](https://github.com/zortos293/lichii) and
   [KytyPS5](https://github.com/KytyPS5/KytyPS5).
 - The [RetroBat](https://www.retrobat.org) team, for RetroBat itself.
+
+## License
+
+RUA is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. A copy
+is in the [LICENSE](LICENSE) file.
+
+- You are free to **use, modify and distribute** RUA.
+- If you distribute RUA or a modified version, you must make its source code
+  available under the same license.
+- It comes with no warranty.
+- The emulators and loaders RUA downloads keep their own licenses, and so do
+  the [system logos](#system-logos).
