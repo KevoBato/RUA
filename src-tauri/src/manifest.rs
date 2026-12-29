@@ -35,9 +35,9 @@ pub struct AddonManifest {
 #[serde(rename_all = "lowercase")]
 pub enum Category {
     Emulators,
-    Games,
     Utilities,
-    Developer,
+    Media,
+    Other,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

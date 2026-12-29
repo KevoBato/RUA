@@ -46,7 +46,7 @@ RetroBat expects, and updates and uninstalls them.
 
 | Catalog | An add-on's page | Library |
 | :---: | :---: | :---: |
-| <img src="assets/screenshots/rua-catalog.png" alt="The Catalog: search, filters and every add-on" width="280"> | <img src="assets/screenshots/rua-switch2.png" alt="The Switch 2 add-on: install, update and what it needs" width="280"> | <img src="assets/screenshots/rua-library.png" alt="The Library: installed add-ons and their emulator versions" width="280"> |
+| <img src="assets/screenshots/rua-catalog.png" alt="The Catalog: search, filters and the add-ons by section" width="280"> | <img src="assets/screenshots/rua-switch2.png" alt="The Switch 2 add-on: install, update, what it is and what it needs" width="280"> | <img src="assets/screenshots/rua-library.png" alt="The Library: installed add-ons and their emulator versions" width="280"> |
 
 ## Using RUA
 
@@ -66,7 +66,7 @@ SHA-256.
 RUA keeps its data in `emulators\rua\data`. Its only file inside RetroBat's
 `system` folder is `system\es_menu\RUA.menu` (the menu entry); a RetroBat
 update can remove it, and RUA puts it back each time it starts. To remove RUA,
-uninstall its add-ons and turn the Control Center off in Settings (if it's on),
+uninstall its add-ons and turn the Control Center off (if it's on),
 then delete `emulators\rua` and that one file.
 
 ## Layout
@@ -78,7 +78,7 @@ then delete `emulators\rua` and that one file.
 | `catalog/` | The signed catalog built from them (`catalog.json`, `catalog.json.sig`) |
 | `src-tauri/examples/rua-sign.rs` | The maintainer's signing tool (key pair, catalog, release zip) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
-| `ui/` | Desktop UI (`index.html`, `style.css`, `app.js`) |
+| `ui/` | Desktop UI (`index.html`, `style.css`, `app.js`), with its logos and the add-ons' screenshots (`shots/`) |
 
 ### Core modules (`src-tauri/src`)
 
@@ -266,8 +266,8 @@ into the emulator's settings from the pad's SDL3 layout.
 
 A panel over the running game, on every RetroBat system: back to the game,
 manual and map (if the game has them), screenshot, volume, mute and quit. It's
-off until you turn it on in Settings, with RetroBat closed. Then Select + B, or
-Ctrl + F12, opens it during a game.
+off until you turn it on, with RetroBat closed: it's in RUA's Catalog under
+**Utilities**. Then Select + B, or Ctrl + F12, opens it during a game.
 
 - No game is started through RUA for it, and no RetroBat program or launch
   command is changed. A script in EmulationStation's `scripts\start` starts

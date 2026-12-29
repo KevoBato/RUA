@@ -66,7 +66,7 @@ async function call(cmd, args) {
 
 const errorText = (e) => (typeof e === "string" ? e : e?.message || String(e));
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
-const CATEGORY = { emulators: "Emulators", games: "Games", utilities: "Utilities", developer: "Developer" };
+const CATEGORY = { emulators: "Emulators", utilities: "Utilities", media: "Media", other: "Other" };
 
 // ---------------------------------------------------------------- state
 
@@ -92,7 +92,26 @@ const state = {
   appUpdate: null,
   // RUA updating itself: { done, total, error }
   appJob: null,
+  // Whether the Control Center is on, and what the last change of it said
+  centerOn: false,
+  centerNote: null,
+  // The screenshot picked on an add-on's page
+  shot: { id: null, at: 0 },
 };
+
+// Part of RUA rather than an add-on to install, but listed with them. Shaped
+// like a manifest, so the cards, art, search and filters take it as one.
+const CENTER = {
+  id: "control-center",
+  name: "Control Center",
+  category: "utilities",
+  subcategory: "in-game panel",
+  status: "experimental",
+  description: "A panel over any running game: go back to it, take a screenshot, change the volume, read the manual or map, or quit. The game is paused while it's open.",
+  warnings: [],
+  retrobat: { systemId: "control-center", romExtensions: [], emulators: [] },
+};
+const catalogItems = () => [...state.manifests, CENTER];
 
 // ---- the catalog and RUA's own updates ----
 
@@ -214,7 +233,9 @@ async function syncBios(m, button, refresh) {
 
 async function loadInstalled() {
   state.installed = new Map();
+  state.centerOn = false;
   if (!state.retrobatOk) return;
+  state.centerOn = await call("control_center_on", { retrobatRoot: state.retrobatRoot }).catch(() => false);
   try {
     const s = await call("installed_addons", { retrobatRoot: state.retrobatRoot });
     for (const a of s.addons) state.installed.set(a.manifest.id, a);
@@ -315,6 +336,8 @@ const SYSTEM_ART = {
   // PlayStation blue
   ps5: { logo: true, tint: ["#0070d1", "#2f8fff"], bg: "radial-gradient(120% 70% at 50% 38%, #2f8fff 0%, #0070d1 36%, #003791 74%, #00133a 100%)" },
   // add-ons with many arcade systems: teal, with a joystick of RUA's own
+  // RUA's own orange and violet
+  "control-center": { logo: true, tint: ["#ff8a2b", "#7c3aed"], bg: "radial-gradient(120% 70% at 50% 38%, #ff8a2b 0%, #c2410c 36%, #5b21b6 78%, #1e0b3a 100%)" },
   arcade: { logo: true, tint: ["#14b8a6", "#7c3aed"], bg: "radial-gradient(120% 70% at 50% 38%, #1fb8a5 0%, #0f766e 38%, #1e2a63 78%, #0b0a24 100%)" },
 };
 
@@ -388,11 +411,13 @@ function posterCard(m) {
     class: "poster",
     type: "button",
     title: m.name,
-    on: { click: () => go({ page: "addon", id: m.id, tab: "overview" }) },
+    on: { click: () => {
+      if (m === CENTER) { state.centerNote = null; go({ page: "center" }); } else go({ page: "addon", id: m.id, tab: "overview" });
+    } },
   },
     cover,
     el("span", { class: "p-name" }, m.name),
-    el("span", { class: "p-sub" }, `${cap(m.subcategory)} · v${m.version}`));
+    el("span", { class: "p-sub" }, m === CENTER ? `Built into RUA · ${state.centerOn ? "On" : "Off"}` : `${cap(m.subcategory)} · v${m.version}`));
 }
 
 function needsTags(m) {
@@ -452,7 +477,7 @@ function homePage() {
   }
 
   for (const [key, title] of Object.entries(CATEGORY)) {
-    const list = state.manifests.filter((m) => m.category === key);
+    const list = catalogItems().filter((m) => m.category === key);
     if (!list.length) continue;
     out.push(
       sectionHead(title, () => { state.catalog.category = key; go({ page: "catalog" }); }),
@@ -465,12 +490,12 @@ function homePage() {
 
 function catalogPage() {
   const c = state.catalog;
-  const grid = el("div", { class: "grid" });
+  const results = el("div");
   const count = el("div", { class: "result-count" });
 
   const refresh = () => {
     const q = c.query.trim().toLowerCase();
-    let list = state.manifests.filter((m) =>
+    const list = catalogItems().filter((m) =>
       (c.category === "all" || m.category === c.category) &&
       (!c.hideExperimental || m.status !== "experimental") &&
       (!c.noBios || !m.retrobat.requiresBios) &&
@@ -480,9 +505,17 @@ function catalogPage() {
       ? (a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name)
       : (a, b) => a.name.localeCompare(b.name));
     count.textContent = `${list.length} add-on${list.length === 1 ? "" : "s"}`;
-    grid.replaceChildren(...(list.length ? list.map(posterCard)
-      : [emptyState("search", "Nothing matches", "Try another search or filter.")]));
-    if (!list.length) grid.style.display = "block"; else grid.style.display = "";
+    const grid = (items) => el("div", { class: "grid" }, items.map(posterCard));
+    // All: a section for each category that has something. One category: just its own.
+    if (list.length && c.category === "all") {
+      results.replaceChildren(...Object.entries(CATEGORY).flatMap(([key, title]) => {
+        const items = list.filter((m) => m.category === key);
+        return items.length ? [sectionHead(title), grid(items)] : [];
+      }));
+    } else if (list.length) results.replaceChildren(grid(list));
+    else if (!catalogItems().some((m) => c.category === "all" || m.category === c.category)) {
+      results.replaceChildren(emptyState("box", "Nothing here yet", `There are no ${CATEGORY[c.category] || ""} add-ons yet.`));
+    } else results.replaceChildren(emptyState("search", "Nothing matches", "Try another search or filter."));
   };
 
   const seg = (options, get, set) => {
@@ -512,7 +545,7 @@ function catalogPage() {
     el("label", { class: "search" }, icon("search"), search),
     el("div", { class: "filters" },
       el("span", { class: "label" }, "SHOW"),
-      seg([["all", "All"], ["emulators", "Emulators"], ["games", "Games"], ["utilities", "Utilities"], ["developer", "Developer"]],
+      seg([["all", "All"], ...Object.entries(CATEGORY)],
         () => c.category, (v) => (c.category = v)),
       seg([["az", "A to Z"], ["status", "Most stable"]], () => c.sort, (v) => (c.sort = v)),
       el("span", { class: "label" }, "ONLY"),
@@ -521,11 +554,154 @@ function catalogPage() {
         toggle("No BIOS needed", "noBios")),
       el("span")),
     count,
-    grid,
+    results,
   ];
   refresh();
   setTimeout(() => search.focus(), 0);
   return out;
+}
+
+// Pictures of an add-on's own screens, in ui/shots. An add-on without any just
+// has no gallery.
+const SHOTS = {
+  openarcadeloader: [
+    ["openarcadeloader-controls", "Each game's controls: pad, wheel, light gun or keyboard"],
+    ["openarcadeloader-games", "The games Open Arcade Loader knows"],
+  ],
+  ps5: [["kytyps5-settings", "KytyPS5: settings"]],
+  switch: [
+    ["eden-graphics", "Eden: graphics settings"],
+    ["ryujinx-settings", "Ryujinx: settings"],
+    ["eden-library", "Eden: before any games are added"],
+  ],
+  switch2: [
+    ["lichii-settings", "Lichii: quick settings"],
+    ["eglantine-graphics", "Eglantine: graphics settings"],
+    ["lichii-library", "Lichii: before any games are added"],
+  ],
+  "control-center": [["control-center", "The panel, over a made-up game"]],
+};
+const shotUrl = (file) => `shots/${file}.jpg`;
+
+// One big picture, with small ones to pick from; a click on it opens it larger
+function shotsPanel(m) {
+  const shots = SHOTS[m.id];
+  if (!shots) return null;
+  // Remembered, as an install redraws the page
+  let at = state.shot.id === m.id ? state.shot.at : 0;
+  const img = el("img");
+  const caption = el("p", { class: "note shot-caption" });
+  const thumbs = shots.map(([file, text], i) => el("button", {
+    type: "button", title: text, "aria-label": text, on: { click: () => show(i) },
+  }, el("img", { src: shotUrl(file), alt: "" })));
+  const show = (i) => {
+    at = i;
+    state.shot = { id: m.id, at };
+    img.src = shotUrl(shots[at][0]);
+    img.alt = caption.textContent = shots[at][1];
+    thumbs.forEach((t, n) => t.classList.toggle("on", n === at));
+  };
+  show(at);
+  return el("div", { class: "panel shots" },
+    el("h3", {}, "Screenshots"),
+    el("button", { class: "shot", type: "button", title: "See it larger", on: { click: () => openShots(shots, at, show) } }, img),
+    caption,
+    shots.length > 1 && el("div", { class: "shot-thumbs" }, thumbs));
+}
+
+function openShots(shots, at, picked) {
+  const img = el("img");
+  const caption = el("p");
+  const show = (i) => {
+    at = (i + shots.length) % shots.length;
+    img.src = shotUrl(shots[at][0]);
+    img.alt = shots[at][1];
+    caption.textContent = shots.length > 1 ? `${shots[at][1]} (${at + 1} of ${shots.length})` : shots[at][1];
+  };
+  show(at);
+  const done = () => {
+    if (!box.isConnected) return;
+    box.close();
+    box.remove();
+    picked(at);
+  };
+  const box = el("dialog", { class: "shot-box", on: {
+    click: done,
+    close: done,
+    keydown: (e) => {
+      if (e.key === "ArrowRight") show(at + 1);
+      else if (e.key === "ArrowLeft") show(at - 1);
+      else if (e.key === "Escape") {
+        // Only closes the picture: on the page, Escape goes back
+        e.preventDefault();
+        e.stopPropagation();
+        done();
+      }
+    },
+  } }, img, caption);
+  document.body.append(box);
+  box.showModal();
+}
+
+// The Control Center's own page: it's part of RUA, so it's turned on and off
+// here rather than installed
+function centerPage() {
+  const m = CENTER;
+  const poster = art(m);
+  poster.classList.add("hero-poster");
+  const on = state.centerOn;
+
+  const change = async (ev) => {
+    ev.currentTarget.disabled = true;
+    state.centerNote = null;
+    try {
+      state.centerOn = await call("set_control_center", { retrobatRoot: state.retrobatRoot, on: !on });
+      state.centerNote = { text: state.centerOn ? "It's on. It's there the next time you start RetroBat." : "It's off, and RetroBat's own panel is as it was." };
+    } catch (e) {
+      state.centerNote = { bad: true, text: `Couldn't change it: ${errorText(e)}. If you opened RUA from RetroBat, close both and start RUA.exe from emulators\\rua.` };
+    }
+    render();
+  };
+  const cta = !state.retrobatOk
+    ? el("button", { class: "btn primary big", type: "button", on: { click: () => go({ page: "settings" }) } }, icon("folder"), "Connect RetroBat")
+    : el("div", { class: "cta-stack" },
+      el("button", { class: `btn big ${on ? "danger" : "primary"}`, type: "button", on: { click: change } }, icon(on ? "cross" : "check"), on ? "Turn off" : "Turn on"),
+      el("small", { class: on ? "note good" : "note" }, on ? "It's on" : "It's off"),
+      el("small", { class: "note" }, "RetroBat must be closed to change it"));
+
+  const list = (items) => el("dl", { class: "facts" }, items.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
+  return [
+    el("section", { class: "detail-hero" },
+      art(m, { name: false, backdrop: true }),
+      el("button", { class: "btn back", type: "button", on: { click: back } }, icon("back"), "Back"),
+      el("div", { class: "detail-head" },
+        poster,
+        el("div", { class: "detail-info" },
+          el("span", { class: "eyebrow" }, el("span", { class: "pulse" }), `${CATEGORY[m.category]} · built into RUA`),
+          el("h1", { class: "detail-title" }, m.name),
+          el("p", { class: "meta" }, "Works on every RetroBat system"),
+          el("div", { class: "tags" }, el("span", { class: `tag status-${m.status}` }, cap(m.status)))),
+        el("div", { class: "detail-cta" }, cta))),
+    el("div", { class: "detail-body", style: { marginTop: "18px" } },
+      el("div", {},
+        state.centerNote && el("div", { class: "panel" }, el("p", { class: state.centerNote.bad ? "bad" : "note good", style: { margin: "0" } }, state.centerNote.text)),
+        el("div", { class: "panel" },
+          el("h3", {}, "About"),
+          el("p", {}, m.description),
+          el("p", { class: "note" }, "It takes the place of RetroBat's own in-game panel while it's on. Turning it off puts RetroBat's setting back.")),
+        shotsPanel(m),
+        el("div", { class: "panel" },
+          el("h3", {}, "Good to know"),
+          el("ul", { class: "warn-list" }, [
+            "In an online game, the others may see you disconnect while the panel is open.",
+            "It can't pause or close an emulator that runs as administrator.",
+          ].map((w) => el("li", {}, icon("alert"), el("span", {}, w)))))),
+      el("aside", { class: "panel" },
+        el("h3", {}, "Open it in a game"),
+        list([["Controller", "Select + B"], ["Keyboard", "Ctrl + F12"]]),
+        el("h3", { style: { marginTop: "18px" } }, "What's in it"),
+        list([["Game", "Back, screenshot, quit"], ["Sound", "Volume, mute"], ["If the game has them", "Manual, map"]]))),
+  ];
 }
 
 function addonPage(route) {
@@ -663,6 +839,7 @@ function overviewTab(m) {
         : systemsOf(m).length > 1
         ? `Adds ${systemsOf(m).length} systems to EmulationStation, each in its own es_systems_<system>.cfg. A system your RetroBat already has stays as it is.`
         : `Adds a “${m.retrobat.systemId}” system to EmulationStation in its own es_systems_${m.retrobat.systemId}.cfg.`)),
+    shotsPanel(m),
     emulatorsPanel(m),
     biosPanel(m),
     m.warnings.length > 0 && el("div", { class: "panel" },
@@ -927,39 +1104,8 @@ function settingsPage() {
           el("button", { class: "btn", type: "button", on: { click: browse } }, icon("folder"), "Browse…"),
           el("button", { class: "btn primary", type: "button", on: { click: save } }, "Check"))),
       note),
-    state.retrobatOk && controlCenterPanel(),
     aboutPanel(),
   ];
-}
-
-function controlCenterPanel() {
-  const box = el("input", { type: "checkbox", disabled: true });
-  const word = el("span", {}, "Off");
-  const note = el("p", { class: "note", style: { margin: "10px 0 0" } });
-  const show = (on) => { box.checked = on; word.textContent = on ? "On" : "Off"; };
-  const say = (text, bad) => { note.className = bad ? "bad" : "note"; note.textContent = text; };
-  const root = state.retrobatRoot;
-  call("control_center_on", { retrobatRoot: root })
-    .then((on) => { show(on); box.disabled = false; })
-    .catch((e) => say(errorText(e), true));
-  box.addEventListener("change", async () => {
-    const want = box.checked;
-    box.disabled = true;
-    try {
-      show(await call("set_control_center", { retrobatRoot: root, on: want }));
-      say(want ? "It's there the next time you start RetroBat." : "It's off, and RetroBat's own panel is as it was.");
-    } catch (e) {
-      show(!want);
-      say(`Couldn't change it: ${errorText(e)}. If you opened RUA from RetroBat, close both and start RUA.exe from emulators\\rua.`, true);
-    }
-    box.disabled = false;
-  });
-  return el("div", { class: "panel", style: { maxWidth: "720px" } },
-    el("h3", {}, "Control Center ", el("span", { class: "tag status-experimental" }, "Experimental")),
-    el("p", {}, "A panel over any game: go back, manual, map, screenshot, volume, or quit. The game is paused while it's open."),
-    el("p", { class: "note" }, "Open it with Select + B, or Ctrl + F12. It takes the place of RetroBat's own in-game panel."),
-    el("label", { class: "toggle" }, box, el("span", { class: "knob" }), word),
-    note);
 }
 
 function aboutPanel() {
@@ -991,7 +1137,7 @@ const NAV = [
 ];
 
 function drawNav() {
-  const current = state.route.page === "addon" ? (state.history.at(-1)?.page || "home") : state.route.page;
+  const current = ["addon", "center"].includes(state.route.page) ? (state.history.at(-1)?.page || "home") : state.route.page;
   document.getElementById("nav").replaceChildren(...NAV.map(([page, label, ic]) =>
     el("button", {
       class: "nav-item" + (current === page ? " active" : ""),
@@ -1011,6 +1157,7 @@ function render() {
     library: libraryPage,
     updates: updatesPage,
     settings: settingsPage,
+    center: centerPage,
     addon: () => addonPage(r),
   }[r.page] || homePage;
   mainEl.replaceChildren(...page().flat(Infinity).filter(Boolean));
@@ -1044,7 +1191,7 @@ document.getElementById("settings-link").addEventListener("click", () => { state
 document.getElementById("github-link").addEventListener("click", () => call("open_project_page").catch(() => {}));
 document.getElementById("retrobat-chip").addEventListener("click", () => { state.history = []; go({ page: "settings" }, { remember: false }); });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.route.page === "addon") back();
+  if (e.key === "Escape" && ["addon", "center"].includes(state.route.page)) back();
 });
 
 (async () => {

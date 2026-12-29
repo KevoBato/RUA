@@ -634,6 +634,22 @@ input { font: inherit; color: inherit; }
   .detail-cta .cta-stack { max-width: 340px; }
 }
 
+/* Screenshots */
+.shots { margin-bottom: 14px; }
+.shot { display: block; width: 100%; padding: 0; border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: #000; cursor: zoom-in; }
+.shot img { display: block; width: 100%; height: auto; aspect-ratio: auto 16 / 9.5; }
+.shot:hover, .shot:focus-visible { border-color: rgba(255, 255, 255, .4); outline: none; }
+.panel .shot-caption { margin: 10px 0 0; font-size: 13px; }
+.shot-thumbs { display: flex; gap: 10px; margin-top: 12px; }
+.shot-thumbs button { padding: 0; width: 128px; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: #000; opacity: .6; transition: opacity .15s, border-color .15s; }
+.shot-thumbs img { display: block; width: 100%; aspect-ratio: 16 / 9.5; object-fit: cover; }
+.shot-thumbs button:hover, .shot-thumbs button:focus-visible { opacity: 1; outline: none; }
+.shot-thumbs button.on { opacity: 1; border-color: #fff; }
+.shot-box { max-width: 96vw; max-height: 96vh; padding: 0; border: 0; background: none; color: #fff; text-align: center; cursor: zoom-out; outline: none; }
+.shot-box::backdrop { background: rgba(6, 4, 10, .88); }
+.shot-box img { display: block; max-width: 94vw; max-height: 86vh; margin: auto; border-radius: 12px; }
+.shot-box p { margin: 12px 0 0; }
+
 /* Emulators an add-on brings */
 .emu-list { display: grid; gap: 10px; margin-top: 12px; }
 .emu { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: rgba(255, 255, 255, .03); }

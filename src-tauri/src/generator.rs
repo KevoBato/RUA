@@ -332,7 +332,7 @@ mod tests {
             schema_version: "1.0".into(),
             id: "switch2".into(),
             name: "Switch 2 & Friends".into(),
-            category: Category::Games,
+            category: Category::Emulators,
             subcategory: "emulator".into(),
             version: "0.1.0-nightly".into(),
             status: Status::Experimental,

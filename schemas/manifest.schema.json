@@ -34,9 +34,9 @@
       "type": "string",
       "enum": [
         "emulators",
-        "games",
         "utilities",
-        "developer"
+        "media",
+        "other"
       ]
     },
     "subcategory": {
