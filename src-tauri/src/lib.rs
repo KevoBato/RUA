@@ -9,15 +9,40 @@ pub mod ini;
 pub mod install;
 pub mod launch;
 pub mod manifest;
+pub mod notice;
 pub mod portable;
 pub mod retrobat;
-pub mod rollback;
 pub mod running;
 pub mod sdl;
 pub mod settings;
 pub mod selfupdate;
 pub mod trust;
 pub mod verifier;
+
+/// The player pressed Cancel on the running install.
+#[cfg(feature = "tauri-app")]
+static CANCEL_INSTALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+fn cancel_install() {
+    CANCEL_INSTALL.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Closes RUA, for a pad's Select + Start.
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+/// Applies the catalog's newer settings to an installed add-on.
+#[cfg(feature = "tauri-app")]
+#[tauri::command]
+async fn refresh_addon(retrobat_root: String, manifest_json: String) -> Result<install::InstalledAddon, String> {
+    let manifest = commands::validate_manifest_json(manifest_json)?;
+    blocking(move || install::refresh_addon(&retrobat::RetroBatPaths::new(retrobat_root), &manifest).map_err(|e| e.to_string())).await
+}
 
 /// Installs an add-on in the background, sending `rua-install` events with
 /// its progress. Resolves with the installed record, or the error as text.
@@ -29,13 +54,15 @@ async fn install_addon(
     manifest_json: String,
 ) -> Result<install::InstalledAddon, String> {
     use tauri::Emitter;
+    use std::sync::atomic::Ordering;
     let manifest = commands::validate_manifest_json(manifest_json)?;
+    CANCEL_INSTALL.store(false, Ordering::Relaxed);
     tauri::async_runtime::spawn_blocking(move || {
         let paths = retrobat::RetroBatPaths::new(retrobat_root);
         let report = |p: install::Progress| {
             let _ = app.emit("rua-install", p);
         };
-        install::install_addon(&paths, &manifest, &report).map_err(|e| e.to_string())
+        install::install_addon_until(&paths, &manifest, &report, &|| CANCEL_INSTALL.load(Ordering::Relaxed)).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -73,7 +100,7 @@ async fn uninstall_addon(retrobat_root: String, addon_id: String, delete_data: b
 async fn sync_bios_files(retrobat_root: String, addon_id: String) -> Result<usize, String> {
     blocking(move || {
         let paths = retrobat::RetroBatPaths::new(retrobat_root);
-        let state = install::read_installed(&paths);
+        let state = install::load_installed(&paths).map_err(|e| e.to_string())?;
         let addon = state
             .addons
             .iter()
@@ -172,6 +199,12 @@ pub fn run() {
             commands::open_project_page,
             commands::control_center_on,
             commands::set_control_center,
+            commands::needs_winfsp,
+            commands::open_winfsp_page,
+            commands::pad_buttons_swapped,
+            cancel_install,
+            quit_app,
+            refresh_addon,
             load_catalog,
             check_app_update,
             apply_app_update,

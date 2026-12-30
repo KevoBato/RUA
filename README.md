@@ -69,6 +69,10 @@ update can remove it, and RUA puts it back each time it starts. To remove RUA,
 uninstall its add-ons and turn the Control Center off (if it's on),
 then delete `emulators\rua` and that one file.
 
+RUA's window works with a pad too: the d-pad or left stick moves, A chooses, B
+goes back, LB and RB change page, the right stick scrolls, and Select + Start
+closes RUA. It follows EmulationStation's switched confirm and cancel buttons.
+
 ## Layout
 
 | Path | What it is |
@@ -102,7 +106,7 @@ then delete `emulators\rua` and that one file.
 - `running.rs`: what's open from the RetroBat folder, and asking
   EmulationStation to reload.
 - `verifier.rs`: SHA-256 comparison, RAM/VRAM pre-flight, BIOS hint presence checks.
-- `rollback.rs`: backup and rollback plans under `user/rua/backups/<id>/<timestamp>/`.
+- `notice.rs`: the message shown when a game can't start, and looking for WinFsp.
 - `center/`: the Control Center.
 - `commands.rs`: the functions the UI calls (Tauri commands with the
   `tauri-app` feature).
@@ -147,6 +151,8 @@ cargo test
 Tauri sits behind the `tauri-app` feature, which `tauri.conf.json` turns on for
 `tauri dev` and `tauri build`.
 
+GitHub runs the tests on every push and pull request (`.github/workflows/test.yml`).
+
 ## Add-ons with several emulators
 
 An add-on is one RetroBat system that can bring several emulators. The Switch 2
@@ -170,8 +176,8 @@ folder, sets up the players' pads (see below), then starts the emulator picked
 and waits for it. `%ROM%` is unquoted on purpose:
 EmulationStation quotes it itself. RUA rather than a `.bat`: in RetroBat 8.4.1 a
 command that starts with a quoted `.bat` and has more quoted arguments loses its
-outer quotes and never runs. A failed launch is written to
-`user\rua\launch\last-error.log`.
+outer quotes and never runs. A failed launch shows a message that closes by
+itself after 15 seconds, and is written to `user\rua\launch\last-error.log`.
 
 ## Updates, the catalog and the signing key
 
@@ -255,8 +261,8 @@ into the emulator's settings from the pad's SDL3 layout.
   setup for SDL3 builds, into `user\config\qt-config.ini`: each player as a Pro
   Controller (Joy-Con pairs through the emulator's own Joy-Con driver), A on
   the right as on a Switch, dead zone 15%, motion off, and RetroBat's
-  shortcuts: **Select + Start (Minus + Plus) quits**, Esc on the keyboard, B +
-  Minus pauses. RetroBat's "automatic controller configuration" switch, off for
+  shortcuts: **Select + Start (Minus + Plus) quits**, and Esc on the
+  keyboard. RetroBat's "automatic controller configuration" switch, off for
   every system, the system or one game, leaves the pads as they are.
 - KytyPS5 (`"exitHotkey": true`), which has no exit shortcut of its own: while
   the game runs, RUA watches the pads and closes it when one holds Select +
@@ -327,6 +333,9 @@ own systems (Switch) need nothing reloaded.
 The add-on page's **Install** button installs every emulator of the add-on
 (`src-tauri/src/install.rs`):
 
+First it looks for an earlier install that was cut off (a power cut, RUA ended
+halfway) and puts that emulator back with its data. Then:
+
 1. Finds the release: the newest release with a file matching `asset`
    (pre-releases only when `prerelease`). For `github-release`, only that repo's
    own release files, and only ones GitHub lists a SHA-256 for. For
@@ -337,6 +346,9 @@ The add-on page's **Install** button installs every emulator of the add-on
    known SHA-256 is reused, so a retry doesn't fetch it again. The SHA-256 of
    every file installed is recorded either way.
 3. Unzips it to `user\rua\tmp`, refusing entries that point outside the folder.
+   Both check for free space first. Every emulator is downloaded and unzipped
+   before any is put in place; until then **Cancel** stops it with nothing
+   changed.
 4. Swaps it in: an existing `emulators\<emulator>` moves to
    `user\rua\backups\<add-on>\<emulator>` (one backup each), and its data
    folder (`user`) and `keep` entries (RetroBat's own `Configure Ryujinx.bat`)
@@ -345,14 +357,19 @@ The add-on page's **Install** button installs every emulator of the add-on
    copied in, the launch table, `es_systems_<system>.cfg` and
    `es_features_<system>.cfg` (not for RetroBat's own
    systems), and `user\rua\installed.json` (what's installed, with each file's
-   version and SHA-256). Then the downloads are deleted.
+   version and SHA-256), with a copy in `installed.json.bak`. Then the downloads
+   are deleted. If `installed.json` is damaged RUA uses the copy, and with both
+   damaged it changes nothing and says so.
 
-If a step fails, nothing already in place is lost, the system files aren't
-touched, and the temporary files are removed.
+If a step fails, nothing already in place is lost and the temporary files are
+removed. If some emulators were already put in place, those are recorded, so
+they can be updated and uninstalled.
 
 On an installed add-on's page RUA asks each source for its newest release: the
 button says **Update** when one is newer than what's installed, and **Reinstall**
-otherwise. The Updates page does the same for every installed add-on.
+otherwise. The Updates page does the same for every installed add-on. When only
+the catalog's settings for an add-on are newer (its options, arguments or
+folders), **Update** applies those without downloading the emulators again.
 
 **Uninstall** (under it) removes each emulator's program files and RUA's
 backups and system files. The emulators' data folders stay unless the player
@@ -440,6 +457,8 @@ of what was tried is in the [release notes](https://github.com/KevoBato/RUA/rele
 
 **Not checked yet**
 
+- RUA's window with a real pad, cancelling a real download, an update cut off
+  by a real power cut, and the message for a game that can't start.
 - Opening the Control Center with a pad, or over other emulators, exclusive
   fullscreen or a second screen.
 - Every button in game, the control options (dead zone, controller type...)

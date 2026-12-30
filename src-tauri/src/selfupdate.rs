@@ -71,8 +71,9 @@ pub fn pick<'a>(releases: &'a [GithubRelease], current: &str) -> Option<(&'a Git
         })
         .collect();
     candidates.sort_by(|a, b| {
-        let (va, vb) = (parse_version(&a.0.tag_name), parse_version(&b.0.tag_name));
-        vb.cmp(&va)
+        // 0.2.0 comes before 0.2.0-beta
+        let key = |r: &GithubRelease| parse_version(&r.tag_name).map(|(v, pre)| (v, !pre));
+        key(b.0).cmp(&key(a.0))
     });
     candidates.into_iter().next()
 }
@@ -257,6 +258,10 @@ mod tests {
         assert_eq!(zip.name, "RUA-portable-0.2.0.zip");
         assert_eq!(sig.name, "RUA-portable-0.2.0.zip.sig");
         assert!(pick(&list, "0.2.0").is_none());
+
+        let signed = |tag: &str| rel(tag, &[("RUA-portable-x.zip", true), ("RUA-portable-x.zip.sig", false)]);
+        let both = [signed("v0.4.0-beta"), signed("v0.4.0")];
+        assert_eq!(pick(&both, "0.1.0").unwrap().0.tag_name, "v0.4.0", "the final version, not its beta");
 
         let mut elsewhere = rel("v0.4.0", &[("RUA-portable-0.4.0.zip", true), ("RUA-portable-0.4.0.zip.sig", false)]);
         elsewhere.assets[0].browser_download_url = "https://evil.example/RUA-portable-0.4.0.zip".into();

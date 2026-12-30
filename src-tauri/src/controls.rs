@@ -561,7 +561,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("qt-config.ini");
         std::fs::write(&f, "[Controls]\nplayer_0_button_a=old\nplayer_5_type=3\n\n[UI]\nShortcuts\\Main%20Window\\Load%20File\\KeySeq=Esc\n").unwrap();
-        let mut ini = Ini::load(&f);
+        let mut ini = Ini::load(&f).unwrap();
         eden_controls(&mut ini, &pads, &devices, &PadOptions::default());
         eden_shortcuts(&mut ini, "Eglantine", &PadOptions::default());
         let g = "03000000" .to_string() + "5e0400008e02000000007200";
@@ -592,7 +592,7 @@ mod tests {
                 .map(|(k, v)| (k.to_string(), v.to_string()))
                 .collect();
         let o = PadOptions::from_options(&opts);
-        let mut ini = Ini::load(std::path::Path::new("no-such-dir/qt-config.ini"));
+        let mut ini = Ini::load(std::path::Path::new("no-such-dir/qt-config.ini")).unwrap();
         eden_controls(&mut ini, &pads, &devices, &o);
         eden_shortcuts(&mut ini, "Eglantine", &o);
         let g = eden_guid("030003f05e0400008e02000000007200");

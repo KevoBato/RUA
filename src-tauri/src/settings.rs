@@ -318,7 +318,7 @@ pub fn resolve(
 /// everything else in the file as it is; makes the file or section if
 /// missing.
 pub fn set_ini(path: &Path, section: &str, key: &str, value: &str) -> std::io::Result<()> {
-    let mut ini = crate::ini::Ini::load(path);
+    let mut ini = crate::ini::Ini::load(path)?;
     ini.set(section, &format!("{key}\\default"), "false");
     ini.set(section, key, value);
     ini.save(path)

@@ -93,8 +93,29 @@ pub fn check_preflight(
 
 /// What RUA has installed in this RetroBat (`user\\rua\\installed.json`).
 #[cfg_attr(feature = "tauri-app", tauri::command)]
-pub fn installed_addons(retrobat_root: String) -> crate::install::InstalledState {
-    crate::install::read_installed(&RetroBatPaths::new(retrobat_root))
+pub fn installed_addons(retrobat_root: String) -> Result<crate::install::InstalledState, String> {
+    crate::install::load_installed(&RetroBatPaths::new(retrobat_root)).map_err(|e| e.to_string())
+}
+
+/// Whether the add-on's games need WinFsp and this PC doesn't have it.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn needs_winfsp(manifest_json: String) -> Result<bool, String> {
+    Ok(crate::notice::needs_winfsp(&validate_manifest_json(manifest_json)?))
+}
+
+/// Opens WinFsp's site in the default browser.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn open_winfsp_page() -> Result<(), String> {
+    std::process::Command::new("explorer.exe").arg("https://winfsp.dev/rel/").spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Whether the player switched the confirm and cancel buttons in ES.
+#[cfg_attr(feature = "tauri-app", tauri::command)]
+pub fn pad_buttons_swapped(retrobat_root: String) -> bool {
+    crate::settings::read_es_settings(&RetroBatPaths::new(retrobat_root).es_settings_cfg())
+        .get("InvertButtons")
+        .is_some_and(|v| v == "true")
 }
 
 /// Whether the add-on's keys and firmware are in RetroBat's bios folder, and

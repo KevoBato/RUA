@@ -7,13 +7,26 @@ use std::path::Path;
 pub struct Ini {
     lines: Vec<String>,
     newline: &'static str,
+    /// The file isn't UTF-8: each byte is kept as one character, so it goes
+    /// back exactly as it was.
+    bytes: bool,
 }
 
 impl Ini {
-    pub fn load(path: &Path) -> Ini {
-        let text = fs::read_to_string(path).unwrap_or_default();
+    /// A missing file is an empty one. Any other failure is an error: saving
+    /// over a file that couldn't be read would wipe the player's settings.
+    pub fn load(path: &Path) -> std::io::Result<Ini> {
+        let raw = match fs::read(path) {
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        let (text, bytes) = match String::from_utf8(raw) {
+            Ok(text) => (text, false),
+            Err(e) => (e.as_bytes().iter().map(|&b| b as char).collect(), true),
+        };
         let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
-        Ini { lines: text.lines().map(str::to_string).collect(), newline }
+        Ok(Ini { lines: text.lines().map(str::to_string).collect(), newline, bytes })
     }
 
     /// The lines of `[section]` (start of its first key, end), adding the
@@ -82,7 +95,9 @@ impl Ini {
             fs::create_dir_all(parent)?;
         }
         let tmp = path.with_extension("rua-tmp");
-        fs::write(&tmp, self.lines.join(self.newline) + self.newline)?;
+        let text = self.lines.join(self.newline) + self.newline;
+        let raw = if self.bytes { text.chars().map(|c| u8::try_from(c).unwrap_or(b'?')).collect() } else { text.into_bytes() };
+        fs::write(&tmp, raw)?;
         fs::rename(&tmp, path)
     }
 }
@@ -97,7 +112,7 @@ mod tests {
         fs::create_dir_all(&d).unwrap();
         let f = d.join("qt-config.ini");
         fs::write(&f, "[Controls]\r\nplayer_0_button_a=x\r\nplayer_1_button_a=y\r\nvibration=1\r\n\r\n[UI]\r\nfoo=1\r\n").unwrap();
-        let mut ini = Ini::load(&f);
+        let mut ini = Ini::load(&f).unwrap();
         ini.remove_where("Controls", |k| k.starts_with("player_"));
         ini.set("Controls", "player_0_button_a", "\"engine:sdl\"");
         ini.set("UI", "foo", "2");
@@ -109,6 +124,21 @@ mod tests {
             text,
             "[Controls]\r\nvibration=1\r\nplayer_0_button_a=\"engine:sdl\"\r\n\r\n[UI]\r\nfoo=2\r\n\r\n[Renderer]\r\nuse_vsync=1\r\n"
         );
+        fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn keeps_a_file_that_isnt_utf8() {
+        let d = std::env::temp_dir().join(format!("rua-ini-bytes-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let f = d.join("qt-config.ini");
+        fs::write(&f, b"[UI]\npath=C:/Pok\xe9mon\nkeep=1\n").unwrap();
+        let mut ini = Ini::load(&f).unwrap();
+        ini.set("UI", "keep", "2");
+        ini.save(&f).unwrap();
+        assert_eq!(fs::read(&f).unwrap(), b"[UI]\npath=C:/Pok\xe9mon\nkeep=2\n");
+        // A folder in its place can't be read: an error, not an empty file
+        assert!(Ini::load(&d).is_err());
         fs::remove_dir_all(&d).ok();
     }
 }
