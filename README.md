@@ -43,12 +43,12 @@ RetroBat expects, and updates and uninstalls them.
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/rua-home.png" alt="RUA's Home page: the featured add-on and the emulator add-ons" width="860">
+  <img src="assets/screenshots/rua-home.png" alt="RUA's Home page: an update that's ready, and every add-on with what's installed" width="860">
 </p>
 
 | Catalog | An add-on's page | Library |
 | :---: | :---: | :---: |
-| <img src="assets/screenshots/rua-catalog.png" alt="The Catalog: search, filters and the add-ons by section" width="280"> | <img src="assets/screenshots/rua-switch2.png" alt="The Switch 2 add-on: install, update, what it is and what it needs" width="280"> | <img src="assets/screenshots/rua-library.png" alt="The Library: installed add-ons and their emulator versions" width="280"> |
+| <img src="assets/screenshots/rua-catalog.png" alt="The Catalog: search, filters and the add-ons by section" width="280"> | <img src="assets/screenshots/rua-switch2.png" alt="The Switch 2 add-on: update, what it needs and its screenshots" width="280"> | <img src="assets/screenshots/rua-library.png" alt="The Library: installed add-ons, their versions and which have an update" width="280"> |
 
 ## Using RUA
 
@@ -392,7 +392,10 @@ they can be updated and uninstalled.
 
 On an installed add-on's page RUA asks each source for its newest release: the
 button says **Update** when one is newer than what's installed, and **Reinstall**
-otherwise. The Updates page does the same for every installed add-on. When only
+otherwise. RUA also asks for every installed add-on when it starts: the ones with
+an update get an **Update** badge, and the sidebar shows how many there are. The
+Updates page updates them one at a time or all in a row; if one fails, the others
+still go on, and Cancel stops the rest. When only
 the catalog's settings for an add-on are newer (its options, arguments or
 folders), **Update** applies those without downloading the emulators again.
 

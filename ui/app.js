@@ -17,13 +17,10 @@ const ICONS = {
   download: '<path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 19h16"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
-  plan: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
   code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
   chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
   memory: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M11 7v10M15 7v10"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3"/>',
-  disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
-  windows: '<path d="M3 5.5 10.5 4.5v7H3zM12 4.3 21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z"/>',
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
   box: '<path d="m21 8-9-5-9 5 9 5z"/><path d="M3 8v8l9 5 9-5V8"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -76,13 +73,18 @@ const state = {
   manifests: [],
   retrobatRoot: localStorage.getItem("rua.retrobatRoot") || "",
   retrobatOk: false,
-  catalog: { query: "", category: "all", sort: "az", hideExperimental: false, noBios: false },
+  catalog: { query: "", category: "all", noBios: false },
   // id -> what RUA installed (user\rua\installed.json)
   installed: new Map(),
   // The install running now: { id, name, kind, step, bytes, error, done }
   job: null,
   // id -> update check: "checking", or { updateAvailable, emulators: [{ id, installed, latest, error }] }
   updates: new Map(),
+  // Update all: { left: [ids still to do], stop }, and id -> why its update failed
+  queue: null,
+  updateErrors: new Map(),
+  // The add-on in Home's big box
+  featured: null,
   // The add-on whose Uninstall is being confirmed
   confirmUninstall: null,
   // Its "Also delete saves" tick, kept when the page is redrawn
@@ -133,6 +135,8 @@ async function loadCatalog() {
     state.catalogInfo = { error: errorText(e) };
   }
   render();
+  // Against the catalog just loaded, for the badges and the sidebar's count
+  checkAllUpdates({ force: true });
 }
 
 async function checkAppUpdate() {
@@ -199,17 +203,62 @@ const isApp = (m) => m.retrobat.emulators.some((e) => e.app);
 async function checkUpdates(m, { force = false } = {}) {
   if (!state.retrobatOk || !state.installed.has(m.id) || !inCatalog(m.id)) return;
   if (!force && state.updates.has(m.id)) return;
+  // A newer check of the same add-on has the last word
+  const check = Symbol();
+  checking.set(m.id, check);
   state.updates.set(m.id, "checking");
+  let result;
   try {
-    state.updates.set(m.id, await call("check_updates", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) }));
+    result = await call("check_updates", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) });
   } catch (e) {
-    state.updates.set(m.id, { updateAvailable: false, emulators: [], error: errorText(e) });
+    result = { updateAvailable: false, emulators: [], error: errorText(e) };
   }
-  render();
+  if (checking.get(m.id) !== check) return;
+  state.updates.set(m.id, result);
+  renderSoon();
+}
+const checking = new Map();
+
+function checkAllUpdates(options) {
+  for (const id of state.installed.keys()) {
+    const m = findAddon(id);
+    if (m) checkUpdates(m, options);
+  }
+  renderSoon();
+}
+
+// Several checks can end together: one redraw for them
+let renderTimer = 0;
+function renderSoon() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(render, 120);
+}
+
+const hasUpdate = (id) => state.installed.has(id) && !!state.updates.get(id)?.updateAvailable;
+const updatable = () => [...state.installed.keys()].filter((id) => hasUpdate(id) && inCatalog(id));
+// Something is being installed, updated or removed, or is about to be
+const working = () => !!state.queue || !!(state.job && !state.job.done);
+
+// One after the other. Cancelling one stops the rest; a failed one doesn't.
+async function updateAll() {
+  if (working()) return;
+  state.queue = { left: updatable(), stop: false };
+  state.updateErrors.clear();
+  try {
+    while (state.queue.left.length && !state.queue.stop) {
+      const m = findAddon(state.queue.left.shift());
+      if (!m) continue;
+      await startInstall(m, { queued: true });
+      if (state.job.cancelled) break;
+    }
+  } finally {
+    state.queue = null;
+    render();
+  }
 }
 
 async function startUninstall(m, deleteData) {
-  if (state.job && !state.job.done) return;
+  if (working()) return;
   state.confirmUninstall = null;
   state.job = { id: m.id, name: m.name, kind: "uninstall", step: `Removing ${m.name}…`, bytes: null, error: null, done: false };
   render();
@@ -225,6 +274,7 @@ async function startUninstall(m, deleteData) {
     state.job.error = errorText(e);
   }
   state.updates.delete(m.id);
+  state.updateErrors.delete(m.id);
   await loadInstalled();
   render();
 }
@@ -243,18 +293,21 @@ async function syncBios(m, button, refresh) {
 // ---- installing ----
 
 async function loadInstalled() {
-  state.installed = new Map();
-  state.centerOn = false;
-  state.recordError = null;
-  if (!state.retrobatOk) return;
-  state.padSwapped = await call("pad_buttons_swapped", { retrobatRoot: state.retrobatRoot }).catch(() => false);
-  state.centerOn = await call("control_center_on", { retrobatRoot: state.retrobatRoot }).catch(() => false);
-  try {
-    const s = await call("installed_addons", { retrobatRoot: state.retrobatRoot });
-    for (const a of s.addons) state.installed.set(a.manifest.id, a);
-  } catch (e) {
-    state.recordError = errorText(e);
+  // Swapped in at the end, so a redraw meanwhile doesn't show it all as gone
+  const installed = new Map();
+  let centerOn = false;
+  let recordError = null;
+  if (state.retrobatOk) {
+    state.padSwapped = await call("pad_buttons_swapped", { retrobatRoot: state.retrobatRoot }).catch(() => false);
+    centerOn = await call("control_center_on", { retrobatRoot: state.retrobatRoot }).catch(() => false);
+    try {
+      const s = await call("installed_addons", { retrobatRoot: state.retrobatRoot });
+      for (const a of s.addons) installed.set(a.manifest.id, a);
+    } catch (e) {
+      recordError = errorText(e);
+    }
   }
+  Object.assign(state, { installed, centerOn, recordError });
 }
 
 function recordPanel() {
@@ -276,12 +329,13 @@ window.__TAURI__?.event?.listen("rua-install", ({ payload: p }) => {
   drawJob();
 });
 
-async function startInstall(m) {
-  if (state.job && !state.job.done) return;
+async function startInstall(m, { queued = false } = {}) {
+  if (queued ? state.job && !state.job.done : working()) return;
+  state.updateErrors.delete(m.id);
   // Only its settings are newer: no need to download the emulators again
   const settingsOnly = !!state.updates.get(m.id)?.settingsOnly;
   state.confirmUninstall = null;
-  state.job = { id: m.id, name: m.name, kind: "install", step: "Starting…", bytes: null, error: null, done: false };
+  state.job = { id: m.id, name: m.name, from: state.route.page, kind: "install", step: "Starting…", bytes: null, error: null, done: false };
   render();
   try {
     await call(settingsOnly ? "refresh_addon" : "install_addon", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) });
@@ -297,7 +351,10 @@ async function startInstall(m) {
     if (errorText(e) === "cancelled") {
       state.job.cancelled = true;
       state.job.step = "Nothing was changed.";
-    } else state.job.error = errorText(e);
+    } else {
+      state.job.error = errorText(e);
+      state.updateErrors.set(m.id, state.job.error);
+    }
   }
   state.updates.delete(m.id);
   await loadInstalled();
@@ -315,6 +372,7 @@ function jobPanel(m) {
   // on it could be lost
   const cancel = el("button", { class: "btn", type: "button", hidden: true, on: { click: () => {
     state.job.cancelling = true;
+    if (state.queue) state.queue.stop = true;
     drawJob();
     call("cancel_install").catch(() => {});
   } } }, "Cancel");
@@ -416,7 +474,7 @@ function hue(id) {
   return h;
 }
 
-function art(m, { name = true, backdrop = false } = {}) {
+function art(m, { backdrop = false } = {}) {
   const own = SYSTEM_ART[artId(m)];
   const h = hue(m.id);
   const node = el("div", {
@@ -426,8 +484,7 @@ function art(m, { name = true, backdrop = false } = {}) {
         : `linear-gradient(155deg, hsl(${h} 70% 38%), hsl(${(h + 45) % 360} 75% 16%) 70%, hsl(${(h + 70) % 360} 60% 9%))`,
     },
   },
-    artMark(m, backdrop),
-    name && el("div", { class: "art-name" }, m.name));
+    artMark(m, backdrop));
   if (own?.glow) node.style.setProperty("--glow", own.glow);
   node.style.setProperty("--tint", own ? own.tint[0] : `hsl(${h} 75% 50%)`);
   return node;
@@ -456,34 +513,54 @@ async function checkRetroBat() {
 
 // ---------------------------------------------------------------- pieces
 
+// Under a poster: what runs the games
+const posterLine = (m) => m === CENTER ? `Built into RUA · ${state.centerOn ? "On" : "Off"}`
+  : isApp(m) ? `${cap(m.subcategory)} app`
+  : systemsOf(m).length > 1 ? systemLabel(m)
+  : m.retrobat.emulators.map((e) => e.name).join(", ");
+
+// "Update" when there's a newer version, else a tick when it's installed
+function badge(m) {
+  if (hasUpdate(m.id)) return el("span", { class: "badge update" }, icon("download"), "Update");
+  if (m.status === "deprecated") return el("span", { class: "badge old" }, "Deprecated");
+  return state.installed.has(m.id) && el("span", { class: "badge have", title: "Installed", "aria-label": "Installed" }, icon("check"));
+}
+
 function posterCard(m) {
-  const flag = m.status !== "stable" ? el("span", { class: `flag ${m.status}` }, cap(m.status)) : null;
   const cover = art(m);
   cover.classList.add("cover");
-  if (flag) cover.append(flag);
+  cover.append(...[badge(m)].filter(Boolean));
   return el("button", {
     class: "poster",
     type: "button",
     title: m.name,
     on: { click: () => {
-      if (m === CENTER) { state.centerNote = null; go({ page: "center" }); } else go({ page: "addon", id: m.id, tab: "overview" });
+      if (m === CENTER) { state.centerNote = null; go({ page: "center" }); } else openAddon(m);
     } },
   },
     cover,
     el("span", { class: "p-name" }, m.name),
-    el("span", { class: "p-sub" }, m === CENTER ? `Built into RUA · ${state.centerOn ? "On" : "Off"}` : `${cap(m.subcategory)} · v${m.version}`));
+    el("span", { class: "p-sub" }, posterLine(m)));
 }
 
+const openAddon = (m) => go({ page: "addon", id: m.id, tab: "overview" });
+
+// The small poster in Library's and Updates' rows
+function thumb(m) {
+  const node = art(m);
+  node.classList.add("thumb");
+  return node;
+}
+
+// What the PC and the player need for it
 function needsTags(m) {
   const r = m.requirements || {};
   return [
-    el("span", { class: `tag status-${m.status}` }, cap(m.status)),
-    r.os === "windows-x64" && el("span", { class: "tag" }, icon("windows"), "Windows x64"),
+    m.status === "deprecated" && el("span", { class: "tag old" }, "Deprecated"),
     r.minRamGb && el("span", { class: "tag" }, icon("memory"), `${r.minRamGb} GB RAM`),
     r.minVramGb && el("span", { class: "tag" }, icon("chip"), `${r.minVramGb} GB VRAM`),
     m.retrobat.requiresBios && el("span", { class: "tag" }, icon("key"), "Your own BIOS / keys"),
-    !isApp(m) && el("span", { class: "tag" }, icon("disc"), m.retrobat.romExtensions.join(" ")),
-  ];
+  ].filter(Boolean);
 }
 
 function emptyState(iconName, title, text, action) {
@@ -500,24 +577,35 @@ function sectionHead(title, onAll) {
 
 // ---------------------------------------------------------------- pages
 
+// Home's big box: a waiting update first, then something not installed yet.
+// It stays put while the player is on it, so a click can't land on another one.
+function pickFeatured() {
+  const now = findAddon(state.featured);
+  const box = mainEl.querySelector(".hero");
+  if (now && box?.matches(":hover, :focus-within")) return now;
+  const pick = findAddon(updatable()[0]) || state.manifests.find((m) => !state.installed.has(m.id)) || state.manifests[0];
+  state.featured = pick?.id;
+  return pick;
+}
+
 function homePage() {
-  const featured = state.manifests[0];
+  const featured = pickFeatured();
   const out = [];
 
   if (featured) {
     // the system's logo shows big on the right of the backdrop, no poster
     out.push(el("section", { class: "hero" },
-      art(featured, { name: false, backdrop: true }),
+      art(featured, { backdrop: true }),
       el("div", { class: "hero-body" },
         el("span", { class: "eyebrow" }, el("span", { class: "pulse" }),
-          `Featured · ${CATEGORY[featured.category]} · ${isApp(featured) ? cap(featured.subcategory) : systemLabel(featured)}`),
+          `${hasUpdate(featured.id) ? "Update ready" : "Featured"} · ${CATEGORY[featured.category]}`),
         el("h1", { class: "hero-title" }, featured.name),
         el("p", { class: "hero-desc" }, featured.description || featured.warnings[0] || ""),
         el("div", { class: "hero-actions" },
           heroInstallButton(featured),
           el("button", {
             class: "btn big", type: "button",
-            on: { click: () => go({ page: "addon", id: featured.id, tab: "overview" }) },
+            on: { click: () => openAddon(featured) },
           }, "Details")))));
   }
 
@@ -530,13 +618,9 @@ function homePage() {
       el("button", { class: "btn primary", type: "button", on: { click: () => go({ page: "settings" }) } }, "Set folder")));
   }
 
-  for (const [key, title] of Object.entries(CATEGORY)) {
-    const list = catalogItems().filter((m) => m.category === key);
-    if (!list.length) continue;
-    out.push(
-      sectionHead(title, () => { state.catalog.category = key; go({ page: "catalog" }); }),
-      el("div", { class: "row" }, list.map(posterCard)));
-  }
+  out.push(
+    sectionHead("Add-ons", () => { state.catalog.category = "all"; go({ page: "catalog" }); }),
+    el("div", { class: "grid" }, catalogItems().map(posterCard)));
 
   if (!state.manifests.length) out.push(emptyState("box", "No add-ons yet", "The catalog is empty."));
   return out;
@@ -551,13 +635,9 @@ function catalogPage() {
     const q = c.query.trim().toLowerCase();
     const list = catalogItems().filter((m) =>
       (c.category === "all" || m.category === c.category) &&
-      (!c.hideExperimental || m.status !== "experimental") &&
       (!c.noBios || !m.retrobat.requiresBios) &&
       (!q || [m.name, m.id, m.subcategory, ...systemsOf(m), ...(m.retrobat.moreSystems || []).map((s) => s.name), m.description || ""].some((s) => s.toLowerCase().includes(q))));
-    const order = { stable: 0, beta: 1, experimental: 2, deprecated: 3 };
-    list.sort(c.sort === "status"
-      ? (a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name)
-      : (a, b) => a.name.localeCompare(b.name));
+    list.sort((a, b) => a.name.localeCompare(b.name));
     count.textContent = `${list.length} add-on${list.length === 1 ? "" : "s"}`;
     const grid = (items) => el("div", { class: "grid" }, items.map(posterCard));
     // All: a section for each category that has something. One category: just its own.
@@ -572,16 +652,15 @@ function catalogPage() {
     } else results.replaceChildren(emptyState("search", "Nothing matches", "Try another search or filter."));
   };
 
-  const seg = (options, get, set) => {
-    const wrap = el("div", { class: "seg" });
-    const draw = () => wrap.replaceChildren(...options.map(([value, label]) =>
-      el("button", {
-        type: "button", class: get() === value ? "on" : "",
-        on: { click: () => { set(value); draw(); refresh(); } },
-      }, label)));
-    draw();
-    return wrap;
-  };
+  // Only the categories that have something
+  const seg = el("div", { class: "seg" });
+  const drawSeg = () => seg.replaceChildren(...[["all", "All"], ...Object.entries(CATEGORY)]
+    .filter(([key]) => key === "all" || catalogItems().some((m) => m.category === key))
+    .map(([key, label]) => el("button", {
+      type: "button", class: c.category === key ? "on" : "",
+      on: { click: () => { c.category = key; drawSeg(); refresh(); } },
+    }, label)));
+  drawSeg();
 
   const toggle = (label, key) => {
     const input = el("input", { type: "checkbox", checked: c[key], on: { change: () => { c[key] = input.checked; refresh(); } } });
@@ -596,23 +675,17 @@ function catalogPage() {
   const out = [
     el("h1", { class: "page-title" }, "Catalog"),
     el("p", { class: "page-sub" }, "Every add-on installs next to RetroBat, never inside its system folder. You bring your own BIOS, keys and games."),
-    el("label", { class: "search" }, icon("search"), search),
     el("div", { class: "filters" },
-      el("span", { class: "label" }, "SHOW"),
-      seg([["all", "All"], ...Object.entries(CATEGORY)],
-        () => c.category, (v) => (c.category = v)),
-      seg([["az", "A to Z"], ["status", "Most stable"]], () => c.sort, (v) => (c.sort = v)),
-      el("span", { class: "label" }, "ONLY"),
-      el("div", { style: { display: "flex", gap: "22px", flexWrap: "wrap" } },
-        toggle("Hide experimental", "hideExperimental"),
-        toggle("No BIOS needed", "noBios")),
-      el("span")),
+      el("label", { class: "search" }, icon("search"), search),
+      seg,
+      toggle("No BIOS needed", "noBios")),
     count,
     results,
   ];
   refresh();
-  // Not with a pad: it would jump away from where the player is
-  if (!usingPad()) setTimeout(() => search.focus(), 0);
+  // Not with a pad: it would jump away from where the player is.
+  // Only when the page opens: a redraw keeps the focus where it was
+  if (!usingPad() && lastPageKey !== "catalog") setTimeout(() => search.focus(), 0);
   return out;
 }
 
@@ -729,15 +802,14 @@ function centerPage() {
   const list = (items) => el("dl", { class: "facts" }, items.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
   return [
     el("section", { class: "detail-hero" },
-      art(m, { name: false, backdrop: true }),
+      art(m, { backdrop: true }),
       el("button", { class: "btn back", type: "button", on: { click: back } }, icon("back"), "Back"),
       el("div", { class: "detail-head" },
         poster,
         el("div", { class: "detail-info" },
           el("span", { class: "eyebrow" }, el("span", { class: "pulse" }), `${CATEGORY[m.category]} · built into RUA`),
           el("h1", { class: "detail-title" }, m.name),
-          el("p", { class: "meta" }, "Works on every RetroBat system"),
-          el("div", { class: "tags" }, el("span", { class: `tag status-${m.status}` }, cap(m.status)))),
+          el("p", { class: "meta" }, "Works on every RetroBat system")),
         el("div", { class: "detail-cta" }, cta))),
     el("div", { class: "detail-body", style: { marginTop: "18px" } },
       el("div", {},
@@ -770,39 +842,31 @@ function addonPage(route) {
   const setTab = (tab) => go({ ...route, tab }, { remember: false });
 
   const hero = el("section", { class: "detail-hero" },
-    art(m, { name: false, backdrop: true }),
+    art(m, { backdrop: true }),
     el("button", { class: "btn back", type: "button", on: { click: back } }, icon("back"), "Back"),
     el("div", { class: "detail-head" },
       poster,
       el("div", { class: "detail-info" },
         el("span", { class: "eyebrow" }, el("span", { class: "pulse" }),
-          `${CATEGORY[m.category]} · ${isApp(m) ? cap(m.subcategory) : systemLabel(m)}`),
+          CATEGORY[m.category]),
         el("h1", { class: "detail-title" }, m.name),
-        el("p", { class: "meta" }, `${cap(m.subcategory)} · v${m.version}`),
-        el("div", { class: "tags" }, needsTags(m))),
+        el("p", { class: "meta" }, posterLine(m)),
+        needsTags(m).length > 0 && el("div", { class: "tags" }, needsTags(m))),
       el("div", { class: "detail-cta" }, installButton(m, setTab))));
 
   const tabs = el("div", { class: "tabs" },
-    [["overview", "Overview"], ["plan", "Install plan"], ["sidecar", "System entry"]].map(([key, label]) =>
+    [["overview", "Overview"], ["changes", "What it changes"]].map(([key, label]) =>
       el("button", { type: "button", class: route.tab === key ? "on" : "", on: { click: () => setTab(key) } }, label)));
 
   const left = el("div");
-  if (route.tab === "plan") left.append(...planTab(m).filter(Boolean));
-  else if (route.tab === "sidecar") left.append(...sidecarTab(m).filter(Boolean));
+  if (route.tab === "changes") left.append(...planTab(m), ...sidecarTab(m));
   else left.append(...overviewTab(m).filter(Boolean));
 
-  const r = m.requirements || {};
   const facts = [
-    ["Version", m.version],
-    ["Status", cap(m.status)],
-    ["Category", `${CATEGORY[m.category]} · ${cap(m.subcategory)}`],
     [systemsOf(m).length > 1 ? "Systems" : "System", isApp(m) ? systemLabel(m) : systemsOf(m).join(", ")],
-    !isApp(m) && ["Emulators", m.retrobat.emulators.map((e) => e.name).join(", ")],
     !isApp(m) && ["ROM types", m.retrobat.romExtensions.join(" ")],
-    !isApp(m) && ["BIOS / keys", m.retrobat.requiresBios ? "You supply them" : "Not needed"],
     isApp(m) && ["Close it", "Hold Select + Start"],
-    r.minRamGb && ["Memory", `${r.minRamGb} GB or more`],
-    r.minVramGb && ["Video memory", `${r.minVramGb} GB or more`],
+    ["Add-on version", m.version],
   ].filter(Boolean);
 
   const right = el("aside", { class: "panel" },
@@ -827,8 +891,8 @@ function heroInstallButton(m) {
 
 // What the main button says for an add-on: Install, Update or Reinstall
 function installState(m) {
-  const busy = state.job && !state.job.done;
-  const mine = busy && state.job.id === m.id;
+  const busy = working();
+  const mine = state.job && !state.job.done && state.job.id === m.id;
   const have = state.installed.get(m.id);
   if (have) checkUpdates(m);
   const u = state.updates.get(m.id);
@@ -851,21 +915,21 @@ function installButton(m, setTab) {
     : u.error ? `Couldn't check for updates: ${u.error}`
     : u.settingsOnly ? "New settings for it, without a download"
     : update && !u.emulators.some((e) => e.latest && e.latest !== e.installed) ? "It has changed: install it again"
-    : update ? `New: ${u.emulators.filter((e) => e.latest && e.latest !== e.installed).map((e) => `${e.id} ${e.latest}`).join(", ")}`
+    : update ? `New: ${u.emulators.filter((e) => e.latest && e.latest !== e.installed).map((e) => withVersion(m, e.id, e.latest)).join(", ")}`
     : u.emulators.some((e) => e.error) ? "Couldn't check every emulator for updates"
     : "Up to date";
   return el("div", { class: "cta-stack" },
+    keysHint(m, setTab),
     listed && el("button", {
       class: "btn primary big", type: "button", disabled: busy,
       on: { click: () => { setTab("overview"); startInstall(m); } },
     }, icon("download"), label),
-    have && el("small", { class: "note" }, `Installed: ${have.emulators.map((e) => `${e.id} ${e.version}`).join(", ")}`),
+    have && el("small", { class: "note" }, `Installed: ${have.emulators.map((e) => withVersion(m, e.id, e.version)).join(", ")}`),
     status && el("small", { class: update ? "note good" : "note" }, status),
     have && el("button", {
       class: "btn danger", type: "button", disabled: busy,
       on: { click: () => { state.confirmUninstall = m.id; state.deleteData = false; setTab("overview"); render(); } },
-    }, icon("trash"), "Uninstall"),
-    el("button", { class: "btn", type: "button", on: { click: () => setTab("plan") } }, icon("plan"), "What it changes"));
+    }, icon("trash"), "Uninstall"));
 }
 
 function uninstallPanel(m) {
@@ -892,10 +956,7 @@ function overviewTab(m) {
     uninstallPanel(m),
     jobPanel(m),
     winfspPanel(m),
-    el("div", { class: "panel stats" },
-      el("div", {}, el("small", {}, "Version"), el("strong", {}, m.version)),
-      el("div", {}, el("small", {}, "Status"), el("strong", {}, cap(m.status))),
-      el("div", {}, el("small", {}, "System"), el("strong", {}, systemLabel(m)))),
+    shotsPanel(m),
     el("div", { class: "panel" },
       el("h3", {}, "About"),
       el("p", {}, m.description || "No description yet."),
@@ -905,12 +966,11 @@ function overviewTab(m) {
         ? `Adds ${systemsOf(m).length} systems to EmulationStation, each in its own es_systems_<system>.cfg. A system your RetroBat already has stays as it is.`
         : isApp(m) ? `Goes in RetroBat's ${m.retrobat.systemName} system, which RUA adds with the first media app you install and removes with the last.`
         : `Adds a “${m.retrobat.systemId}” system to EmulationStation in its own es_systems_${m.retrobat.systemId}.cfg.`)),
-    shotsPanel(m),
-    emulatorsPanel(m),
-    biosPanel(m),
     m.warnings.length > 0 && el("div", { class: "panel" },
       el("h3", {}, "Before you install"),
       el("ul", { class: "warn-list" }, m.warnings.map((w) => el("li", {}, icon("alert"), el("span", {}, w))))),
+    biosPanel(m),
+    emulatorsPanel(m),
   ];
 }
 
@@ -920,9 +980,36 @@ function overviewTab(m) {
 // the player has put files in the folder in Explorer)
 // The WinFsp panel looks again then too.
 const biosRefreshers = new Set();
-window.addEventListener("focus", () => {
+const lookAgain = () => {
   for (const refresh of [...biosRefreshers]) refresh();
-});
+};
+window.addEventListener("focus", lookAgain);
+
+// By the main button, when keys or firmware a game needs aren't there: goes to
+// the panel about them
+function keysHint(m, setTab) {
+  if (!m.retrobat.emulators.some((e) => e.biosFiles?.length)) return null;
+  const hint = el("button", { class: "keys-hint", type: "button", hidden: true, on: { click: () => {
+    setTab("overview");
+    document.getElementById("keys")?.scrollIntoView({ block: "center" });
+  } } });
+  const args = { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) };
+  let shown = false;
+  const refresh = async () => {
+    if (shown && !hint.isConnected) {
+      biosRefreshers.delete(refresh);
+      return;
+    }
+    const s = await call("bios_status", args).catch(() => null);
+    shown = true;
+    const missing = s && !s.ready ? s.items.filter((i) => i.required && !i.found) : [];
+    hint.hidden = !missing.length;
+    hint.replaceChildren(icon("key"), `Missing: ${missing.map(biosItemName).join(" and ")}`);
+  };
+  biosRefreshers.add(refresh);
+  refresh();
+  return hint;
+}
 
 // Open Arcade Loader needs WinFsp for games in .squashfs files: said here
 // only when this PC doesn't have it
@@ -978,7 +1065,7 @@ function biosPanel(m) {
   }
 
   const body = el("div", {}, el("p", { class: "note" }, "Looking in the bios folder…"));
-  const panel = el("div", { class: "panel" }, el("h3", {}, "Keys and firmware"), intro, body);
+  const panel = el("div", { class: "panel", id: "keys" }, el("h3", {}, "Keys and firmware"), intro, body);
   const args = { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) };
   let busy = false;
   const refresh = async () => {
@@ -1043,7 +1130,7 @@ function biosStatusView(m, s, installed, args, refresh) {
     installed && el("button", { class: `btn${builtin(m) && s.pending > 0 ? " primary" : ""}`, type: "button",
       on: { click: (ev) => syncBios(m, ev.currentTarget, refresh) } },
       icon("download"), "Copy keys and firmware"),
-    el("button", { class: "btn ghost", type: "button", on: { click: () => refresh() } }, "Check again"));
+    el("button", { class: "btn ghost", type: "button", on: { click: lookAgain } }, "Check again"));
   return [summary, list, pending, buttons].filter(Boolean);
 }
 
@@ -1085,16 +1172,22 @@ function planTab(m) {
       el("button", { class: "btn primary", type: "button", on: { click: () => go({ page: "settings" }) } }, "Set folder"))];
   }
   const box = el("div", { class: "panel" }, el("p", { class: "note" }, "Working out the plan…"));
+  // Paths from the RetroBat folder on, as the rest of RUA shows them
+  const root = `${state.retrobatRoot.replaceAll("/", "\\").replace(/\\+$/, "")}\\`;
+  const short = (path) => {
+    const p = path.replaceAll("/", "\\");
+    return p.toLowerCase().startsWith(root.toLowerCase()) ? p.slice(root.length) : p;
+  };
   call("preview_install_plan", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) })
     .then((p) => {
       box.replaceChildren(...[
         el("h3", {}, "What installing would do"),
-        el("p", { class: "note" }, "A dry run: nothing has been changed."),
+        el("p", { class: "note" }, "A dry run: nothing has been changed. All of it goes in your RetroBat folder."),
         el("h3", { style: { marginTop: "16px" } }, "Folders"),
-        el("ul", { class: "plan-list" }, p.directoriesToCreate.map((d) => el("li", { class: "mono" }, d))),
+        el("ul", { class: "plan-list" }, p.directoriesToCreate.map((d) => el("li", { class: "mono" }, short(d)))),
         el("h3", {}, "Files"),
         el("ul", { class: "plan-list" }, p.filesToWrite.map((f) =>
-          el("li", {}, el("span", { class: "mono" }, f.path), el("small", {}, f.purpose)))),
+          el("li", {}, el("span", { class: "mono" }, short(f.path)), el("small", {}, f.purpose)))),
         p.backupRequired && el("p", {}, "The copy you have now is kept in user\\rua\\backups until the next update."),
         p.warnings.length > 0 && el("ul", { class: "warn-list" }, p.warnings.map((w) => el("li", {}, icon("alert"), el("span", {}, w)))),
       ].filter(Boolean));
@@ -1127,34 +1220,85 @@ function libraryPage() {
       state.retrobatOk ? "Install an add-on from the catalog and it shows up here." : "Connect your RetroBat in Settings first.",
       el("button", { class: "btn primary", type: "button", on: { click: () => go({ page: "catalog" }) } }, "Browse the catalog"))];
   }
-  return [...head, el("div", { class: "lib-list" }, [...state.installed.values()].map((a) =>
-    el("button", { class: "panel lib-item", type: "button", on: { click: () => go({ page: "addon", id: a.manifest.id, tab: "overview" }) } },
-      el("div", {},
-        el("strong", {}, a.manifest.name, state.updates.get(a.manifest.id)?.updateAvailable ? el("span", { class: "tag" }, "Update") : null),
-        el("small", { class: "note" }, `${systemLabel(a.manifest)}${systemsOf(a.manifest).length > 1 ? "" : " system"} · installed ${new Date(a.installedAt * 1000).toLocaleString()}`)),
-      el("dl", { class: "facts" }, a.emulators.map((e) =>
-        el("div", {}, el("dt", {}, e.id), el("dd", {}, e.version)))))))];
+  return [...head, el("div", { class: "lib-list" }, [...state.installed.values()].map((a) => {
+    const m = a.manifest;
+    return el("button", { class: "panel lib-item", type: "button", title: m.name, on: { click: () => openAddon(m) } },
+      thumb(m),
+      el("div", { class: "lib-text" },
+        el("strong", {}, m.name),
+        el("small", { class: "note" }, a.emulators.map((e) => withVersion(m, e.id, e.version)).join(" · ")),
+        el("small", { class: "note" }, `Installed ${new Date(a.installedAt * 1000).toLocaleDateString()}`)),
+      hasUpdate(m.id) && el("span", { class: "badge update" }, icon("download"), "Update"));
+  }))];
+}
+
+const emulatorName = (m, id) => m.retrobat.emulators.find((e) => e.id === id)?.name || id;
+
+// Some versions start with the emulator's name ("KytyPS5-2026-12-04"): said once
+function shortVersion(m, id, version) {
+  const name = emulatorName(m, id);
+  const rest = version?.toLowerCase().startsWith(name.toLowerCase()) ? version.slice(name.length).replace(/^[-_ ]+/, "") : "";
+  return rest || version;
+}
+const withVersion = (m, id, version) => `${emulatorName(m, id)} ${shortVersion(m, id, version)}`;
+
+// What an update check said, in one line
+function updateLine(m) {
+  const u = state.updates.get(m.id);
+  if (!inCatalog(m.id)) return "No longer in RUA's catalog";
+  if (!u || u === "checking") return "Checking…";
+  if (u.error) return `Couldn't check: ${u.error}`;
+  if (u.settingsOnly) return "New settings, without a download";
+  const line = u.emulators.map((e) => {
+    const name = emulatorName(m, e.id);
+    if (e.error) return `${name}: couldn't check`;
+    return e.latest && e.latest !== e.installed ? `${name} ${e.installed ? shortVersion(m, e.id, e.installed) : "not installed"} → ${shortVersion(m, e.id, e.latest)}` : withVersion(m, e.id, e.installed);
+  }).join(" · ");
+  return u.updateAvailable && !u.emulators.some((e) => e.latest && e.latest !== e.installed) ? `${line} · its setup has changed` : line;
 }
 
 function updatesPage() {
   const head = [el("h1", { class: "page-title" }, "Updates"), el("p", { class: "page-sub" }, "New versions of the add-ons you installed.")];
   if (state.recordError) return [...head, recordPanel()];
   if (state.installed.size === 0) return [...head, emptyState("download", "Nothing to update", "Nothing installed with RUA yet.")];
-  const addons = [...state.installed.values()].map((a) => state.manifests.find((m) => m.id === a.manifest.id) || a.manifest);
+  const addons = [...state.installed.keys()].map(findAddon);
   addons.forEach((m) => checkUpdates(m));
+  const busy = working();
+  const waiting = updatable();
+  const row = (m) => {
+    const failed = state.updateErrors.get(m.id);
+    const mine = state.job && !state.job.done && state.job.id === m.id;
+    return el("div", { class: "panel lib-item" },
+      thumb(m),
+      el("div", { class: "lib-text" },
+        el("strong", {}, m.name),
+        el("small", { class: "note" }, updateLine(m)),
+        failed && !mine && el("small", { class: "bad" }, `Update failed: ${failed}`)),
+      el("div", { class: "row" },
+        el("button", { class: "btn ghost", type: "button", title: `Details of ${m.name}`, on: { click: () => openAddon(m) } }, "Details"),
+        hasUpdate(m.id) && inCatalog(m.id) && el("button", {
+          class: "btn", type: "button", disabled: busy, title: `Update ${m.name}`, on: { click: () => startInstall(m) },
+        }, icon("download"), mine ? "Updating…" : state.queue?.left.includes(m.id) ? "Waiting…" : "Update")));
+  };
+  const group = (m) => {
+    const u = state.updates.get(m.id);
+    if (hasUpdate(m.id) && inCatalog(m.id)) return "Ready to update";
+    if (!inCatalog(m.id) || u?.error || u?.emulators?.some((e) => e.error)) return "Couldn't be checked";
+    return !u || u === "checking" ? "Checking" : "Up to date";
+  };
+  const sections = ["Ready to update", "Checking", "Up to date", "Couldn't be checked"].map((title) => {
+    const list = addons.filter((m) => group(m) === title);
+    return list.length > 0 && [sectionHead(title), el("div", { class: "lib-list" }, list.map(row))];
+  });
+  // One started here stays to say how it went; from elsewhere, only while it runs
+  const running = state.job?.kind === "install" && (!state.job.done || state.job.from === "updates") && addons.find((m) => m.id === state.job.id);
   return [...head,
-    el("button", { class: "btn", type: "button", on: { click: () => addons.forEach((m) => checkUpdates(m, { force: true })) } }, icon("download"), "Check again"),
-    el("div", { class: "lib-list", style: { marginTop: "14px" } }, addons.map((m) => {
-      const u = state.updates.get(m.id);
-      const line = !inCatalog(m.id) ? "No longer in RUA's catalog"
-        : u?.settingsOnly ? "New settings, without a download"
-        : u === "checking" || !u ? "Checking…" : u.error ? `Couldn't check: ${u.error}`
-        : u.emulators.map((e) => e.error ? `${e.id}: couldn't check`
-          : e.latest && e.latest !== e.installed ? `${e.id} ${e.installed || "not installed"} → ${e.latest}` : `${e.id} ${e.installed} (newest)`).join(" · ");
-      return el("button", { class: "panel lib-item", type: "button", on: { click: () => go({ page: "addon", id: m.id, tab: "overview" }) } },
-        el("div", {}, el("strong", {}, m.name, u?.updateAvailable ? el("span", { class: "tag" }, "Update") : null), el("small", { class: "note" }, line)),
-        el("span", { class: "note" }, u?.updateAvailable ? "Open to update" : ""));
-    }))];
+    el("div", { class: "page-actions" },
+      waiting.length > 0 && el("button", { class: "btn primary", type: "button", disabled: busy, on: { click: updateAll } },
+        icon("download"), state.queue ? "Updating…" : waiting.length > 1 ? `Update all (${waiting.length})` : "Update all"),
+      el("button", { class: "btn", type: "button", disabled: busy, on: { click: () => checkAllUpdates({ force: true }) } }, "Check again")),
+    running && jobPanel(running),
+    sections];
 }
 
 function settingsPage() {
@@ -1248,7 +1392,7 @@ function drawNav() {
       class: "nav-item" + (current === page ? " active" : ""),
       type: "button",
       on: { click: () => { state.history = []; go({ page }, { remember: false }); } },
-    }, icon(ic), label)));
+    }, icon(ic), label, page === "updates" && updatable().length > 0 && el("span", { class: "count" }, updatable().length))));
   const settings = document.getElementById("settings-link");
   settings.classList.toggle("active", current === "settings");
 }
@@ -1337,7 +1481,7 @@ function restoreFocus(was, samePage) {
   }
 }
 
-const firstChoice = () => focusables(mainEl).find((n) => n.matches(".btn.primary, .poster, .lib-item")) || focusables(mainEl)[0] || focusables(sideEl)[0];
+const firstChoice = () => focusables(mainEl).find((n) => n.matches(".btn.primary, .poster, button.lib-item")) || focusables(mainEl)[0] || focusables(sideEl)[0];
 
 function padMove(dir) {
   const from = document.activeElement;
@@ -1423,7 +1567,7 @@ function readPads() {
   return now;
 }
 
-const busyNow = () => (state.job && !state.job.done) || (state.appJob && !state.appJob.error);
+const busyNow = () => working() || (state.appJob && !state.appJob.error);
 
 function padFrame(time) {
   const now = readPads();
