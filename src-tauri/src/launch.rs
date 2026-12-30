@@ -72,6 +72,8 @@ pub enum LaunchError {
     Usage,
     #[error("RUA.exe isn't in a RetroBat's emulators\\rua folder, and RUA_RETROBAT isn't set")]
     NoRetroBat,
+    #[error("there's no PlayStation BIOS in RetroBat's bios folder. Put your own there, such as scph5501.bin (US), scph5502.bin (Europe) or scph5500.bin (Japan)")]
+    NoPsxBios,
     #[error("no add-on system \"{0}\"")]
     BadSystem(String),
     #[error("can't read {path}: {reason}")]
@@ -107,6 +109,8 @@ pub struct Launch {
     /// RetroBat's SDL3.dll, for the pads and the exit hotkey.
     pub sdl_dll: PathBuf,
     pub exit_hotkey: bool,
+    /// A DuckStation, which can't start without a BIOS.
+    pub needs_psx_bios: bool,
     pub app: Option<crate::manifest::AppSpec>,
 }
 
@@ -121,6 +125,8 @@ pub struct PadSetup {
     pub app: String,
     /// The player's controller options for this game.
     pub options: crate::controls::PadOptions,
+    /// The same options as the player picked them.
+    pub choices: std::collections::HashMap<String, String>,
 }
 
 /// What ES passes after `--launch`.
@@ -284,17 +290,37 @@ pub fn resolve(paths: &RetroBatPaths, launch: &LaunchArgs) -> Result<Launch, Lau
     } else {
         crate::settings::resolve(&entry.settings, &saved, system, rom, &working_dir)
     };
+    let duckstation = entry.controllers.as_deref() == Some("duckstation");
+    let mut ini = options.ini;
+    let mut data_subdirs: Vec<PathBuf> = entry
+        .data_dir
+        .iter()
+        .flat_map(|d| entry.data_subdirs.iter().map(move |s| format!("{}/{d}/{s}", entry.emulator_dir)))
+        .map(|p| paths.rel(&p))
+        .collect();
+    if duckstation {
+        // The player's options go over these
+        let mut basics = crate::duckstation::basics(paths, system, &entry.id, &working_dir);
+        basics.append(&mut ini);
+        ini = basics;
+        data_subdirs.extend(crate::duckstation::folders_to_make(paths, system, &entry.id));
+    }
     let game_key = crate::settings::game_config_name(system, rom);
     let pads = entry
         .controllers
         .clone()
         .filter(|_| !crate::controls::auto_controllers_off(&saved, system, &game_key))
         .map(|style| PadSetup {
-            config: crate::controls::eden_config(&working_dir),
+            config: if duckstation {
+                working_dir.join(crate::duckstation::CONFIG)
+            } else {
+                crate::controls::eden_config(&working_dir)
+            },
             style,
             players: launch.players.clone(),
             app: if entry.name.is_empty() { entry.id.clone() } else { entry.name.clone() },
             options: crate::controls::PadOptions::from_options(&options.pads),
+            choices: options.pads,
         });
     Ok(Launch {
         emulator_id: entry.id.clone(),
@@ -305,19 +331,16 @@ pub fn resolve(paths: &RetroBatPaths, launch: &LaunchArgs) -> Result<Launch, Lau
             args.extend(options.args);
             args
         },
-        ini: options.ini,
+        ini,
+        // Its own shortcut closes it, unless its pads aren't RUA's to set up
+        exit_hotkey: entry.exit_hotkey && !(duckstation && pads.is_some()),
         working_dir,
         data_dir: entry.data_dir.as_ref().map(|d| paths.rel(&format!("{}/{d}", entry.emulator_dir))),
-        data_subdirs: entry
-            .data_dir
-            .iter()
-            .flat_map(|d| entry.data_subdirs.iter().map(move |s| format!("{}/{d}/{s}", entry.emulator_dir)))
-            .map(|p| paths.rel(&p))
-            .collect(),
+        data_subdirs,
         bios: bios_copies(paths, &entry.emulator_dir, &entry.bios_files),
         pads,
         sdl_dll: paths.root.join("emulationstation").join("SDL3.dll"),
-        exit_hotkey: entry.exit_hotkey,
+        needs_psx_bios: duckstation,
         app: entry.app.clone(),
     })
 }
@@ -357,12 +380,10 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
             reason: e.to_string(),
         })?;
     }
-    for edit in &launch.ini {
-        crate::settings::set_ini(&edit.file, &edit.section, &edit.key, &edit.value).map_err(|e| LaunchError::Start {
-            path: edit.file.display().to_string(),
-            reason: e.to_string(),
-        })?;
-    }
+    crate::settings::apply_ini(&launch.ini).map_err(|(file, e)| LaunchError::Start {
+        path: file.display().to_string(),
+        reason: e.to_string(),
+    })?;
     if let Some(setup) = &launch.pads {
         set_up_pads(launch, setup);
     }
@@ -412,6 +433,17 @@ fn run_app(launch: &Launch, fullscreen: bool, child: &mut std::process::Child) -
 /// shortcuts. With no pads seen (or RetroBat's SDL3 missing), the emulator
 /// keeps the pads it has.
 fn set_up_pads(launch: &Launch, setup: &PadSetup) {
+    if setup.style == "duckstation" {
+        let own = crate::sdl::Sdl::load(&launch.working_dir.join("SDL3.dll")).or_else(|| crate::sdl::Sdl::load(&launch.sdl_dll));
+        let list = launch.working_dir.join("resources").join("gamecontrollerdb.txt");
+        let devices = own.map(|sdl| sdl.duckstation_devices(&list)).unwrap_or_default();
+        let pads = crate::controls::match_players(&setup.players, &devices);
+        if let Ok(mut ini) = crate::ini::Ini::load(&setup.config) {
+            crate::duckstation::controls(&mut ini, &pads, &devices, &setup.choices);
+            let _ = ini.save(&setup.config);
+        }
+        return;
+    }
     let version = crate::sdl::emulator_sdl_version(&launch.program);
     let raw_input = !setup.options.no_raw_input;
     let devices = crate::sdl::Sdl::load(&launch.sdl_dll).map(|sdl| sdl.devices(version, raw_input)).unwrap_or_default();
@@ -567,6 +599,9 @@ pub fn run_from_env() -> i32 {
             if launch.app.is_some() {
                 crate::apps::restore_theme_logos(&paths);
             }
+            if launch.needs_psx_bios && !crate::duckstation::has_bios(&paths) {
+                return Err(LaunchError::NoPsxBios);
+            }
             let started = std::time::Instant::now();
             let ended = run(&launch);
             // The loader just closes without it
@@ -581,7 +616,7 @@ pub fn run_from_env() -> i32 {
         Err(e) => {
             log_error(&paths, &args, &e);
             // Reinstalling doesn't bring back a missing game
-            let advice = if matches!(e, LaunchError::GameGone(_) | LaunchError::NoEboot(_)) { "" } else { "\n\nOpen RUA to check or reinstall the add-on." };
+            let advice = if matches!(e, LaunchError::GameGone(_) | LaunchError::NoEboot(_) | LaunchError::NoPsxBios) { "" } else { "\n\nOpen RUA to check or reinstall the add-on." };
             crate::notice::show(&format!("The game couldn't start: {e}.{advice}"));
             1
         }

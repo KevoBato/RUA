@@ -31,6 +31,7 @@ RetroBat expects, and updates and uninstalls them.
 | **Switch** | Fills RetroBat's own Switch system | [Eden](https://eden-emu.dev), [Ryujinx](https://ryujinx.app) |
 | **Switch 2** | A system of its own | [Eglantine](https://github.com/Eglantine-Community/Eglantine), [Lichii](https://github.com/zortos293/lichii) |
 | **PS5** | A system of its own (very early emulation) | [KytyPS5](https://github.com/KytyPS5/KytyPS5) |
+| **Riverhorse** | One more emulator to pick in RetroBat's own PlayStation system | [Riverhorse](https://github.com/thenotoriousfox/riverhorse), based on DuckStation |
 | **Open Arcade Loader** | 19 arcade systems, for Windows and Linux arcade games | [Open Arcade Loader](https://github.com/openarcadeloader/openarcadeloader) by [aderumier](https://github.com/aderumier) (Team Pixel Nostalgia) |
 | **Nuvio** | A streaming app, in the Media system | [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) |
 | **Stremio** | A streaming app, in the Media system | [Stremio](https://github.com/Stremio/stremio-shell-ng) |
@@ -80,7 +81,7 @@ closes RUA. It follows EmulationStation's switched confirm and cancel buttons.
 | Path | What it is |
 | --- | --- |
 | `schemas/manifest.schema.json` | JSON Schema (draft 2020-12) for add-on manifests, `schemaVersion: "1.0"` |
-| `manifests/` | The add-on manifests: Switch, Switch 2, PS5, Open Arcade Loader, Nuvio and Stremio |
+| `manifests/` | The add-on manifests: Switch, Switch 2, PS5, Riverhorse, Open Arcade Loader, Nuvio and Stremio |
 | `catalog/` | The signed catalog built from them (`catalog.json`, `catalog.json.sig`) |
 | `src-tauri/examples/rua-sign.rs` | The maintainer's signing tool (key pair, catalog, release zip) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
@@ -100,7 +101,8 @@ closes RUA. It follows EmulationStation's switched confirm and cancel buttons.
   up the pads and options and starts the emulator picked for it.
 - `controls.rs`, `sdl.rs`: the players' pads, through RetroBat's own SDL3, the
   way RetroBat's emulatorLauncher sets them up; `ini.rs`: the emulators'
-  Qt-style settings files.
+  Qt-style settings files; `duckstation.rs`: the settings, pads and shortcuts
+  of DuckStation and its forks (Riverhorse).
 - `install.rs`: installing, updating and uninstalling add-ons, update checks,
   copying keys and firmware.
 - `unpack.rs`: taking the files out of a zip, an MSI or an Inno Setup installer,
@@ -228,7 +230,8 @@ applies the game's choice, else the system's: extra arguments on the command
 line (`"args"` on a choice: KytyPS5) or a key in the emulator's own settings
 file (`"ini"`: Eglantine's and Lichii's `user\config\qt-config.ini`, with
 `key\default=false` as Qt expects). AUTO changes nothing, so what was set in
-the emulator itself stays.
+the emulator itself stays, unless the option lists the keys that go with AUTO
+(`"auto"`: Riverhorse), so that one game's choice doesn't stay for the next.
 
 - PS5 (KytyPS5): resolution, present mode, stretch, HDR, refresh rate,
   performance overlay, PS5 Pro mode, shader cache, trophy notifications, skip
@@ -252,6 +255,13 @@ the emulator itself stays.
   list. An option that is more than one key (speed limit) lists each
   choice's keys (`"set"`), and the control options are marked `"pads"`.
 
+- PlayStation (Riverhorse): resolution, aspect ratio, widescreen and 60 FPS
+  patches, vsync, region, skip BIOS, run-ahead, rewind, disc speed, CPU mode,
+  memory card, graphics API, texture filter, PGXP, widescreen hack, true
+  color, deinterlacing, crop, scaling, FPS, and each of the first two players'
+  controller type and dead zone. They only show when Riverhorse is the
+  emulator picked.
+
 ## Controllers and the exit hotkey
 
 RetroBat sets up the player's pads in each emulator before every game, so
@@ -270,6 +280,12 @@ into the emulator's settings from the pad's SDL3 layout.
   shortcuts: **Select + Start (Minus + Plus) quits**, and Esc on the
   keyboard. RetroBat's "automatic controller configuration" switch, off for
   every system, the system or one game, leaves the pads as they are.
+- Riverhorse (`"controllers": "duckstation"`): a port of RetroBat's DuckStation
+  setup, into its `settings.ini`, with the pads listed by Riverhorse's own SDL3:
+  DualShocks, a multitap from three players, and RetroBat's shortcuts, held
+  with Select: **Start quits**, A menu, X save state, Y load state, up/down
+  slot, left rewind, right fast forward, R1 change disc, L3 pause, R3
+  screenshot (Xbox names). Without a pad, the keyboard plays.
 - KytyPS5 (`"exitHotkey": true`), which has no exit shortcut of its own: while
   the game runs, RUA watches the pads and closes it when one holds Select +
   Start for half a second.
@@ -324,6 +340,19 @@ own systems (Switch) need nothing reloaded.
   does); RUA starts `kyty_emulator.exe --game <folder>\eboot.bin --fullscreen`
   (or `sce_module\eboot.bin`). It needs no BIOS. Its `_SaveData`, `_Trophies`
   and `_DownloadData` folders are kept through updates.
+- **Riverhorse** (`manifests/riverhorse.manifest.json`) adds
+  [Riverhorse](https://github.com/thenotoriousfox/riverhorse) to the emulators of
+  RetroBat's own `psx` system (`"extendsSystem": true`), for the whole system or
+  one game. EmulationStation merges `es_systems_psx.cfg` into RetroBat's entry,
+  so RUA's file holds only the list of emulators: a copy of RetroBat's, then
+  Riverhorse with a command of its own. RetroBat's default stays, and its
+  emulators run as they always do. RUA renews the copy when RetroBat's list
+  changes (when RUA starts, or RetroBat with the Control Center on), and
+  several add-ons can extend one system. It's not offered for files it can't
+  open (`.zip`, `.7z`...). It needs a PlayStation BIOS in RetroBat's `bios`
+  folder. Memory cards and save states are in `saves\psx\riverhorse`, apart from
+  DuckStation's, and stay after an uninstall; its settings (`"dataFiles"`) stay
+  through updates.
 - **Open Arcade Loader** (`manifests/openarcadeloader.manifest.json`) adds a
   system per arcade board (`typex`, `nesicax`, `segarw`, `rawthrills`...; the
   others are in `moreSystems`), leaving out any the RetroBat already has.
@@ -454,6 +483,7 @@ To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
   by f.caruso, based on Carbon by Rookervik and simple by Nils Bonenberger).
 - `ps5.svg`: `ps5-w.svg` from Team PixN's Carbon-PixN theme (GPL-3.0).
 - `arcade.svg`: drawn for RUA.
+- `riverhorse.png`: from Riverhorse (GPL-3.0), in its own colours.
 - `stremio.svg`: from Stremio's [brand files](https://github.com/Stremio/stremio-brand);
   `nuvio.png`: from Nuvio Desktop (GPL-3.0). Both keep their own colours
   (`color: true`).
@@ -479,6 +509,10 @@ of what was tried is in the [release notes](https://github.com/KevoBato/RUA/rele
   folder without starting games.
 - Stremio v5.0.31 and Nuvio 0.1.45-beta: installing and uninstalling, opening
   full screen from EmulationStation, and closing with Select + Start.
+- Riverhorse v1.5.1 (2026-12-30, in a stand-in RetroBat folder): installing,
+  picking it for the system and for one game with its options, RetroBat's
+  own emulators still listed, the missing-BIOS message, starting it, and Esc
+  back to RetroBat.
 - With a virtual Xbox 360 pad (2026-12-30): RUA's window, installing and
   cancelling in it, Select + Start in Mario Kart World, Pokemon Violet, Crossy
   Road, Groove Coaster 2 and Luigi's Mansion Arcade, and opening and closing
@@ -499,6 +533,8 @@ of what was tried is in the [release notes](https://github.com/KevoBato/RUA/rele
 
 - RUA's window with a pad in the hand rather than a virtual one, and an update
   cut off by a real power cut.
+- Riverhorse with a real BIOS (so playing a game in it), with a pad, and with
+  save states and memory cards.
 - The Control Center over other emulators, exclusive fullscreen or a second
   screen.
 - Every button in game, the control options (dead zone, controller type...)
@@ -516,8 +552,10 @@ developers' work. Thanks to:
   develops [Open Arcade Loader](https://github.com/openarcadeloader/openarcadeloader).
 - The teams behind [Eden](https://eden-emu.dev), [Ryujinx](https://ryujinx.app),
   [Eglantine](https://github.com/Eglantine-Community/Eglantine),
-  [Lichii](https://github.com/zortos293/lichii) and
-  [KytyPS5](https://github.com/KytyPS5/KytyPS5).
+  [Lichii](https://github.com/zortos293/lichii),
+  [KytyPS5](https://github.com/KytyPS5/KytyPS5) and
+  [Riverhorse](https://github.com/thenotoriousfox/riverhorse), and
+  [DuckStation](https://github.com/stenzek/duckstation), which it's based on.
 - [Stremio](https://www.stremio.com) and [NuvioMedia](https://github.com/NuvioMedia),
   for their media apps.
 - The [RetroBat](https://www.retrobat.org) team, for RetroBat itself.

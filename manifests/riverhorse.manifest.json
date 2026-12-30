@@ -1,0 +1,1062 @@
+{
+  "schemaVersion": "1.0",
+  "id": "riverhorse",
+  "name": "Riverhorse",
+  "category": "emulators",
+  "subcategory": "sony",
+  "version": "0.1.0",
+  "status": "beta",
+  "description": "Another PlayStation emulator for RetroBat's own PlayStation system, based on the last open-source DuckStation. RUA adds it to the system's emulator choices, so you can pick it for every game or for one, with its options; RetroBat's own emulators and default stay as they are. RUA downloads it from its official GitHub releases.",
+  "retrobat": {
+    "systemId": "psx",
+    "systemName": "PlayStation",
+    "romExtensions": [
+      ".cue",
+      ".img",
+      ".iso",
+      ".chd",
+      ".pbp",
+      ".m3u",
+      ".ccd"
+    ],
+    "requiresBios": true,
+    "biosHints": [],
+    "extendsSystem": true,
+    "emulators": [
+      {
+        "id": "riverhorse",
+        "name": "Riverhorse",
+        "version": "latest",
+        "source": {
+          "type": "github-release",
+          "repo": "thenotoriousfox/riverhorse",
+          "asset": "riverhorse-windows-x64-release.zip",
+          "prerelease": false
+        },
+        "emulatorDir": "emulators/riverhorse",
+        "executable": "riverhorse-qt-x64-ReleaseLTCG.exe",
+        "controllers": "duckstation",
+        "exitHotkey": true,
+        "args": [
+          "-batch",
+          "-fullscreen",
+          "-portable",
+          "{rom}"
+        ],
+        "dataFiles": [
+          "settings.ini",
+          "cache",
+          "cheats",
+          "covers",
+          "dump",
+          "gameicons",
+          "gamesettings",
+          "inputprofiles",
+          "memcards",
+          "patches",
+          "savestates",
+          "screenshots",
+          "shaders",
+          "subchannels",
+          "textures",
+          "videos"
+        ],
+        "files": [
+          {
+            "path": "settings.ini",
+            "text": "[Main]\nSettingsVersion = 3\nSetupWizardIncomplete = false\n"
+          }
+        ],
+        "settings": [
+          {
+            "id": "riverhorse_resolution",
+            "name": "INTERNAL RESOLUTION",
+            "description": "Sharper 3D, for a faster graphics card.",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "1x (native)",
+                "value": "1"
+              },
+              {
+                "name": "2x",
+                "value": "2"
+              },
+              {
+                "name": "3x (720p)",
+                "value": "3"
+              },
+              {
+                "name": "4x",
+                "value": "4"
+              },
+              {
+                "name": "5x (1080p)",
+                "value": "5"
+              },
+              {
+                "name": "6x (1440p)",
+                "value": "6"
+              },
+              {
+                "name": "7x",
+                "value": "7"
+              },
+              {
+                "name": "8x",
+                "value": "8"
+              },
+              {
+                "name": "9x (4K)",
+                "value": "9"
+              },
+              {
+                "name": "10x",
+                "value": "10"
+              },
+              {
+                "name": "12x",
+                "value": "12"
+              },
+              {
+                "name": "16x",
+                "value": "16"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "GPU",
+              "key": "ResolutionScale",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "GPU",
+                "key": "ResolutionScale",
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_ratio",
+            "name": "GAME ASPECT RATIO",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "4:3",
+                "value": "4-3",
+                "set": [
+                  {
+                    "section": "Display",
+                    "key": "AspectRatio",
+                    "value": "4:3"
+                  }
+                ]
+              },
+              {
+                "name": "16:9",
+                "value": "16-9",
+                "set": [
+                  {
+                    "section": "Display",
+                    "key": "AspectRatio",
+                    "value": "16:9"
+                  }
+                ]
+              },
+              {
+                "name": "19:9",
+                "value": "19-9",
+                "set": [
+                  {
+                    "section": "Display",
+                    "key": "AspectRatio",
+                    "value": "19:9"
+                  }
+                ]
+              },
+              {
+                "name": "20:9",
+                "value": "20-9",
+                "set": [
+                  {
+                    "section": "Display",
+                    "key": "AspectRatio",
+                    "value": "20:9"
+                  }
+                ]
+              },
+              {
+                "name": "Square pixels",
+                "value": "par",
+                "set": [
+                  {
+                    "section": "Display",
+                    "key": "AspectRatio",
+                    "value": "PAR 1:1"
+                  }
+                ]
+              },
+              {
+                "name": "Stretch",
+                "value": "stretch",
+                "set": [
+                  {
+                    "section": "Display",
+                    "key": "AspectRatio",
+                    "value": "Stretch To Fill"
+                  }
+                ]
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Display",
+              "key": "AspectRatio",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Display",
+                "key": "AspectRatio",
+                "value": "Auto (Game Native)"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_widescreen_patches",
+            "name": "WIDESCREEN PATCHES",
+            "description": "Shows a game in real 16:9 when Riverhorse has a patch for it.",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Patches",
+              "key": "Widescreen",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Patches",
+                "key": "Widescreen",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_60fps_patches",
+            "name": "60 FPS PATCHES",
+            "description": "Runs a game at 60 FPS when Riverhorse has a patch for it.",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Patches",
+              "key": "FrameRate60",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Patches",
+                "key": "FrameRate60",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_vsync",
+            "name": "VERTICAL SYNC",
+            "description": "No tearing, for a little more input lag. AUTO: on.",
+            "group": "GENERAL SETTINGS",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Display",
+              "key": "VSync",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Display",
+                "key": "VSync",
+                "value": "true"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_region",
+            "name": "CONSOLE REGION",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "PAL",
+                "value": "PAL"
+              },
+              {
+                "name": "NTSC US",
+                "value": "NTSC-U"
+              },
+              {
+                "name": "NTSC Japan",
+                "value": "NTSC-J"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Console",
+              "key": "Region",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Console",
+                "key": "Region",
+                "value": "Auto"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_skip_bios",
+            "name": "SKIP BIOS",
+            "description": "Goes straight to the game, without the console's start-up screen. AUTO: on.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "BIOS",
+              "key": "PatchFastBoot",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "BIOS",
+                "key": "PatchFastBoot",
+                "value": "true"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_runahead",
+            "name": "RUN-AHEAD",
+            "description": "Less input lag, for a faster processor. Turns rewind off.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "Automatic (fighting, shooter, platform games)",
+                "value": "automatic",
+                "set": [
+                  {
+                    "section": "Main",
+                    "key": "RunaheadFrameCount",
+                    "value": "0"
+                  },
+                  {
+                    "section": "Main",
+                    "key": "AutomaticRunahead",
+                    "value": "true"
+                  }
+                ]
+              },
+              {
+                "name": "1 frame",
+                "value": "1",
+                "set": [
+                  {
+                    "section": "Main",
+                    "key": "RunaheadFrameCount",
+                    "value": "1"
+                  },
+                  {
+                    "section": "Main",
+                    "key": "AutomaticRunahead",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "name": "2 frames",
+                "value": "2",
+                "set": [
+                  {
+                    "section": "Main",
+                    "key": "RunaheadFrameCount",
+                    "value": "2"
+                  },
+                  {
+                    "section": "Main",
+                    "key": "AutomaticRunahead",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "name": "3 frames",
+                "value": "3",
+                "set": [
+                  {
+                    "section": "Main",
+                    "key": "RunaheadFrameCount",
+                    "value": "3"
+                  },
+                  {
+                    "section": "Main",
+                    "key": "AutomaticRunahead",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "name": "4 frames",
+                "value": "4",
+                "set": [
+                  {
+                    "section": "Main",
+                    "key": "RunaheadFrameCount",
+                    "value": "4"
+                  },
+                  {
+                    "section": "Main",
+                    "key": "AutomaticRunahead",
+                    "value": "false"
+                  }
+                ]
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Main",
+              "key": "RunaheadFrameCount",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Main",
+                "key": "RunaheadFrameCount",
+                "value": "0"
+              },
+              {
+                "section": "Main",
+                "key": "AutomaticRunahead",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_rewind",
+            "name": "REWIND",
+            "description": "Hold Select + Left to go back in the game.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Main",
+              "key": "RewindEnable",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Main",
+                "key": "RewindEnable",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_loading",
+            "name": "DISC LOADING SPEED",
+            "description": "AUTO: twice the console's speed. If a game hangs, try the console's own.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "The console's own",
+                "value": "1",
+                "set": [
+                  {
+                    "section": "CDROM",
+                    "key": "ReadSpeedup",
+                    "value": "1"
+                  },
+                  {
+                    "section": "CDROM",
+                    "key": "SeekSpeedup",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "4x",
+                "value": "4",
+                "set": [
+                  {
+                    "section": "CDROM",
+                    "key": "ReadSpeedup",
+                    "value": "4"
+                  },
+                  {
+                    "section": "CDROM",
+                    "key": "SeekSpeedup",
+                    "value": "4"
+                  }
+                ]
+              },
+              {
+                "name": "Maximum",
+                "value": "0",
+                "set": [
+                  {
+                    "section": "CDROM",
+                    "key": "ReadSpeedup",
+                    "value": "0"
+                  },
+                  {
+                    "section": "CDROM",
+                    "key": "SeekSpeedup",
+                    "value": "0"
+                  }
+                ]
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "CDROM",
+              "key": "ReadSpeedup",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "CDROM",
+                "key": "ReadSpeedup",
+                "value": "2"
+              },
+              {
+                "section": "CDROM",
+                "key": "SeekSpeedup",
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_cpu",
+            "name": "CPU MODE",
+            "description": "The recompiler is fastest, the interpreter most exact.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "Recompiler",
+                "value": "Recompiler"
+              },
+              {
+                "name": "Cached interpreter",
+                "value": "CachedInterpreter"
+              },
+              {
+                "name": "Interpreter (slow)",
+                "value": "Interpreter"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "CPU",
+              "key": "ExecutionMode",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "CPU",
+                "key": "ExecutionMode",
+                "value": "Recompiler"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_memcard",
+            "name": "MEMORY CARD",
+            "description": "AUTO: one for each game, by its title.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "EMULATION",
+            "choices": [
+              {
+                "name": "Per game (title)",
+                "value": "PerGameTitle"
+              },
+              {
+                "name": "Per game (serial)",
+                "value": "PerGame"
+              },
+              {
+                "name": "Per game (file name)",
+                "value": "PerGameFileTitle"
+              },
+              {
+                "name": "Shared by all games",
+                "value": "Shared"
+              },
+              {
+                "name": "None",
+                "value": "None"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "MemoryCards",
+              "key": "Card1Type",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "MemoryCards",
+                "key": "Card1Type",
+                "value": "PerGameTitle"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_renderer",
+            "name": "GRAPHICS API",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "Direct3D 11",
+                "value": "D3D11"
+              },
+              {
+                "name": "Direct3D 12",
+                "value": "D3D12"
+              },
+              {
+                "name": "Vulkan",
+                "value": "Vulkan"
+              },
+              {
+                "name": "OpenGL",
+                "value": "OpenGL"
+              },
+              {
+                "name": "Software",
+                "value": "Software"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "GPU",
+              "key": "Renderer",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "GPU",
+                "key": "Renderer",
+                "value": "Automatic"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_texture_filter",
+            "name": "TEXTURE FILTER",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "Nearest",
+                "value": "Nearest"
+              },
+              {
+                "name": "Bilinear",
+                "value": "Bilinear"
+              },
+              {
+                "name": "Bilinear (no edges)",
+                "value": "BilinearBinAlpha"
+              },
+              {
+                "name": "JINC2",
+                "value": "JINC2"
+              },
+              {
+                "name": "xBR",
+                "value": "xBR"
+              },
+              {
+                "name": "MMPX (pixel art)",
+                "value": "MMPX"
+              },
+              {
+                "name": "Cubic",
+                "value": "Cubic"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "GPU",
+              "key": "TextureFilter",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "GPU",
+                "key": "TextureFilter",
+                "value": "Nearest"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_pgxp",
+            "name": "STEADY 3D (PGXP)",
+            "description": "Stops the wobbling of 3D models and textures.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "GPU",
+              "key": "PGXPEnable",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "GPU",
+                "key": "PGXPEnable",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_widescreen_hack",
+            "name": "WIDESCREEN HACK",
+            "description": "Widens the view of 3D games without a patch. Set the aspect ratio to 16:9 too.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "GPU",
+              "key": "WidescreenHack",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "GPU",
+                "key": "WidescreenHack",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_true_color",
+            "name": "TRUE COLOR",
+            "description": "24-bit colour. Off: the console's own dithering. AUTO: on.",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "GPU",
+              "key": "TrueColor",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "GPU",
+                "key": "TrueColor",
+                "value": "true"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_deinterlacing",
+            "name": "DEINTERLACING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "Adaptive",
+                "value": "Adaptive"
+              },
+              {
+                "name": "Blend",
+                "value": "Blend"
+              },
+              {
+                "name": "Weave",
+                "value": "Weave"
+              },
+              {
+                "name": "Off",
+                "value": "Disabled"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Display",
+              "key": "DeinterlacingMode",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Display",
+                "key": "DeinterlacingMode",
+                "value": "Adaptive"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_crop",
+            "name": "CROP",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "Overscan",
+                "value": "Overscan"
+              },
+              {
+                "name": "All borders",
+                "value": "Borders"
+              },
+              {
+                "name": "None",
+                "value": "None"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Display",
+              "key": "CropMode",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Display",
+                "key": "CropMode",
+                "value": "Overscan"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_scaling",
+            "name": "SCREEN SCALING",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "Smooth",
+                "value": "BilinearSmooth"
+              },
+              {
+                "name": "Sharp",
+                "value": "BilinearSharp"
+              },
+              {
+                "name": "Nearest",
+                "value": "Nearest"
+              },
+              {
+                "name": "Whole numbers",
+                "value": "NearestInteger"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Display",
+              "key": "Scaling",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Display",
+                "key": "Scaling",
+                "value": "BilinearSmooth"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_show_fps",
+            "name": "SHOW FPS",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "VIDEO",
+            "choices": [
+              {
+                "name": "On",
+                "value": "true"
+              },
+              {
+                "name": "Off",
+                "value": "false"
+              }
+            ],
+            "ini": {
+              "file": "settings.ini",
+              "section": "Display",
+              "key": "ShowFPS",
+              "plain": true
+            },
+            "auto": [
+              {
+                "section": "Display",
+                "key": "ShowFPS",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_player1_type",
+            "name": "PLAYER 1 CONTROLLER",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "pads": true,
+            "choices": [
+              {
+                "name": "DualShock (analog)",
+                "value": "AnalogController"
+              },
+              {
+                "name": "Digital",
+                "value": "DigitalController"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_player2_type",
+            "name": "PLAYER 2 CONTROLLER",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "pads": true,
+            "choices": [
+              {
+                "name": "DualShock (analog)",
+                "value": "AnalogController"
+              },
+              {
+                "name": "Digital",
+                "value": "DigitalController"
+              }
+            ]
+          },
+          {
+            "id": "riverhorse_deadzone",
+            "name": "STICK DEAD ZONE",
+            "group": "ADVANCED SETTINGS",
+            "submenu": "CONTROLS",
+            "pads": true,
+            "choices": [
+              {
+                "name": "0%",
+                "value": "0"
+              },
+              {
+                "name": "5%",
+                "value": "5"
+              },
+              {
+                "name": "10%",
+                "value": "10"
+              },
+              {
+                "name": "15%",
+                "value": "15"
+              },
+              {
+                "name": "20%",
+                "value": "20"
+              },
+              {
+                "name": "25%",
+                "value": "25"
+              },
+              {
+                "name": "30%",
+                "value": "30"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "requirements": {
+    "os": "windows-x64"
+  },
+  "warnings": [
+    "Needs your own PlayStation BIOS in RetroBat's bios folder, such as scph5501.bin, scph5502.bin or scph5500.bin.",
+    "It can't open games in .zip or .7z files: RetroBat keeps running those with its own emulators."
+  ]
+}

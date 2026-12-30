@@ -515,6 +515,7 @@ mod tests {
             vendor,
             product,
             mapping: Some(XBOX.into()),
+            player: order as i32,
         }
     }
 

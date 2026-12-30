@@ -246,7 +246,7 @@ pub fn run_from_env() -> i32 {
     let paths = RetroBatPaths::new(root);
     let result = match std::env::args().nth(2).as_deref() {
         None => {
-            crate::apps::restore_theme_logos(&paths);
+            crate::install::restore_after_retrobat_update(&paths);
             watch(&paths);
             Ok(())
         }

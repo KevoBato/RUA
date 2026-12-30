@@ -17,6 +17,8 @@ pub enum GeneratorError {
     SystemExists { id: String, system: String },
     #[error("RetroBat has no \"{system}\" system for {id} to fill")]
     NoSuchSystem { id: String, system: String },
+    #[error("RetroBat's \"{system}\" system lists no emulators for {id} to go with")]
+    NoEmulatorList { id: String, system: String },
     #[error("I/O error writing {path}: {source}")]
     Io {
         path: String,
@@ -120,16 +122,50 @@ pub fn render_system_entry(manifest: &AddonManifest, system: &SystemSpec) -> Str
     )
 }
 
+/// `es_systems_<system>.cfg` for one of RetroBat's own systems with the
+/// emulators of `addons` in its choices. EmulationStation puts what's in this
+/// file in place of the same parts of RetroBat's entry, so it only holds the
+/// list of emulators: RetroBat's (`theirs`), then these. RetroBat's stay
+/// first, so its default stays the default, and run as they always do; each
+/// of these has a command of its own. Files they can't open aren't offered
+/// to them.
+pub fn extended_system_cfg(system: &str, extensions: &[String], theirs: &str, addons: &[&AddonManifest]) -> String {
+    let command = escape_xml(&launch_command(system));
+    let mut ours = String::new();
+    for m in addons {
+        let cannot: Vec<String> = extensions
+            .iter()
+            .filter(|e| !m.retrobat.rom_extensions.iter().any(|o| o.eq_ignore_ascii_case(e)))
+            .map(|e| escape_xml(e))
+            .collect();
+        let cannot = if cannot.is_empty() { String::new() } else { format!(r#" incompatible_extensions="{}""#, cannot.join(" ")) };
+        for e in &m.retrobat.emulators {
+            ours += &format!("\n      <emulator name=\"{}\" command=\"{command}\"{cannot} />", escape_xml(&e.id));
+        }
+    }
+    let names = addons.iter().map(|m| escape_xml(&m.name)).collect::<Vec<_>>().join(", ");
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         {} RetroBat's {system} system with {names} in its emulator choices:\n     \
+         RUA rewrites it when RetroBat's own list changes, and removes it when\n     \
+         the add-on is uninstalled. RetroBat's es_systems.cfg is never edited. -->\n\
+         <systemList>\n  <system>\n    <name>{system}</name>\n    <emulators>\n      {theirs}{ours}\n    </emulators>\n  </system>\n</systemList>\n",
+        crate::retrobat::RUA_MARKER,
+    )
+}
+
 /// One of `installed` with the apps of the others that share its system, such
 /// as Stremio and Nuvio in `medias`: EmulationStation and `RUA.exe --launch`
-/// then see one system with all of them, whichever add-on is written.
+/// then see one system with all of them, whichever add-on is written. The
+/// same for add-ons that extend the same system of RetroBat's.
 pub fn with_shared_apps<'a>(manifest: &AddonManifest, installed: impl Iterator<Item = &'a AddonManifest>) -> AddonManifest {
     let mut merged = manifest.clone();
-    if !manifest.is_app() {
+    let extends = manifest.retrobat.extends_system;
+    if !manifest.is_app() && !extends {
         return merged;
     }
     let mates: Vec<&AddonManifest> = installed
-        .filter(|m| m.is_app() && m.retrobat.system_id.eq_ignore_ascii_case(&manifest.retrobat.system_id))
+        .filter(|m| m.is_app() == manifest.is_app() && m.retrobat.extends_system == extends && m.retrobat.system_id.eq_ignore_ascii_case(&manifest.retrobat.system_id))
         .collect();
     if mates.len() > 1 {
         merged.name = mates.iter().map(|m| m.name.as_str()).collect::<Vec<_>>().join(" and ");
@@ -139,7 +175,7 @@ pub fn with_shared_apps<'a>(manifest: &AddonManifest, installed: impl Iterator<I
 }
 
 /// An add-on system's own `es_systems_<system>.cfg`. None for an add-on that
-/// fills one of RetroBat's systems.
+/// fills or extends one of RetroBat's systems.
 pub fn generate_system_cfg(manifest: &AddonManifest, system: &SystemSpec) -> Result<Option<String>, GeneratorError> {
     if let Err(err) = manifest.validate() {
         return Err(GeneratorError::InvalidManifest {
@@ -147,7 +183,7 @@ pub fn generate_system_cfg(manifest: &AddonManifest, system: &SystemSpec) -> Res
             reason: err.to_string(),
         });
     }
-    if manifest.retrobat.builtin_system {
+    if manifest.retrobat.builtin_system || manifest.retrobat.extends_system {
         return Ok(None);
     }
     Ok(Some(format!(
@@ -212,15 +248,16 @@ pub fn generate_addon_install_plan(
 
     let system = &manifest.retrobat.system_id;
     let builtin = manifest.retrobat.builtin_system;
+    let extends = manifest.retrobat.extends_system;
     let retrobat_has_it = paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system));
     let systems = paths.addon_systems(manifest);
-    if !builtin && (systems.is_empty() || (systems.len() == 1 && manifest.retrobat.more_systems.is_empty() && retrobat_has_it)) {
+    if !builtin && !extends && (systems.is_empty() || (systems.len() == 1 && manifest.retrobat.more_systems.is_empty() && retrobat_has_it)) {
         return Err(GeneratorError::SystemExists {
             id: manifest.id.clone(),
             system: system.clone(),
         });
     }
-    if builtin && !retrobat_has_it && !paths.builtin_system_names().is_empty() {
+    if (builtin || extends) && !retrobat_has_it && !paths.builtin_system_names().is_empty() {
         return Err(GeneratorError::NoSuchSystem {
             id: manifest.id.clone(),
             system: system.clone(),
@@ -299,7 +336,11 @@ pub fn generate_addon_install_plan(
                     },
                     PlannedFileWrite {
                         path: paths.system_cfg(&s.system_id),
-                        purpose: "The system for EmulationStation".to_string(),
+                        purpose: if extends {
+                            "Its place in the system's emulator choices".to_string()
+                        } else {
+                            "The system for EmulationStation".to_string()
+                        },
                     },
                 ]
             })
@@ -334,6 +375,7 @@ mod tests {
             args: vec!["-g".into(), "{rom}".into()],
             data_dir: Some("user".into()),
             data_subdirs: vec!["config".into()],
+            data_files: Vec::new(),
             keep: Vec::new(),
             settings: Vec::new(),
             controllers: Some("eden".into()),
@@ -368,6 +410,7 @@ mod tests {
                 rom_extensions: vec![".nsp".into(), ".xci".into()],
                 requires_bios: true,
                 bios_hints: vec!["bios/switch2/".into()],
+                extends_system: false,
                 builtin_system: false,
                 emulators: vec![emulator("eglantine"), emulator("lichii")],
             },

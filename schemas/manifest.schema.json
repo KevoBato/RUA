@@ -373,9 +373,10 @@
               },
               "controllers": {
                 "enum": [
-                  "eden"
+                  "eden",
+                  "duckstation"
                 ],
-                "description": "How RUA sets up the player's pads in the emulator before each game, as RetroBat does for its own: eden for the Eden family (Eglantine, Lichii), with RetroBat's Select + Start exit shortcut. Needs dataDir user."
+                "description": "How RUA sets up the player's pads in the emulator before each game, as RetroBat does for its own, with its Select + Start exit shortcut: eden for the Eden family (Eglantine, Lichii; needs dataDir user), duckstation for DuckStation and its forks (needs settings.ini in dataFiles), which also get RetroBat's bios and saves folders."
               },
               "exitHotkey": {
                 "type": "boolean",
@@ -473,7 +474,7 @@
                                 },
                                 "value": {
                                   "type": "string",
-                                  "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+                                  "pattern": "^[A-Za-z0-9._+:/()-]([A-Za-z0-9._+:/() -]{0,62}[A-Za-z0-9._+:/()-])?$"
                                 }
                               }
                             }
@@ -501,12 +502,45 @@
                         "key": {
                           "type": "string",
                           "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
+                        },
+                        "plain": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "A plain INI file, without Qt's <key>\\default keys."
                         }
                       }
                     },
                     "pads": {
                       "type": "boolean",
                       "description": "Read by RUA's controller setup instead of written anywhere: <emulator id>_ then player1_type..player4_type, invert_buttons, deadzone, range, motion, norawinput or controller_applet."
+                    },
+                    "auto": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "description": "Keys to set in the option's ini file while it's on AUTO, so one game's choice doesn't stay for the next.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "section",
+                          "key",
+                          "value"
+                        ],
+                        "properties": {
+                          "section": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
+                          },
+                          "key": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_%.-]{1,64}$"
+                          },
+                          "value": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._+:/()-]([A-Za-z0-9._+:/() -]{0,62}[A-Za-z0-9._+:/()-])?$"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -545,6 +579,15 @@
                   }
                 },
                 "description": "It's an app such as a media player, not an emulator: it has no games, is the only one in its system, and keeps its data in dataDir."
+              },
+              "dataFiles": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._ -]+$"
+                },
+                "description": "The player's settings and data in emulatorDir, for an emulator without a data folder of its own: kept through updates, and removed by an uninstall only when the player asks. Top-level names."
               }
             }
           }
@@ -553,6 +596,11 @@
           "type": "boolean",
           "default": false,
           "description": "The add-on fills one of RetroBat's own systems (such as switch): RUA puts the emulators where RetroBat expects them and RetroBat runs them. No es_systems file or launch table of RUA's."
+        },
+        "extendsSystem": {
+          "type": "boolean",
+          "default": false,
+          "description": "The add-on adds its emulators to the choices of one of RetroBat's own systems (such as psx), per system and per game. RetroBat's emulators and default stay; RUA runs these. romExtensions are the system's files they can open. Not with builtinSystem, moreSystems or apps."
         }
       }
     },

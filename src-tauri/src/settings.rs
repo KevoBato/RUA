@@ -45,6 +45,11 @@ pub struct EmulatorSetting {
     /// that aren't command-line arguments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ini: Option<IniTarget>,
+    /// Keys set in the option's settings file while it's on AUTO, so one
+    /// game's choice doesn't stay for the next. Without any, AUTO leaves
+    /// the file as it is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auto: Vec<IniValue>,
     /// Read by RUA's controller setup (dead zone, player type...) rather than
     /// written anywhere itself; only the names in `PAD_OPTIONS`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -99,6 +104,9 @@ pub struct IniTarget {
     pub file: String,
     pub section: String,
     pub key: String,
+    /// A plain INI file, without Qt's `<key>\default` keys.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plain: bool,
 }
 
 fn bad(field: &'static str, value: &str) -> ManifestError {
@@ -116,6 +124,15 @@ fn is_ini_name(s: &str) -> bool {
 /// A choice's value: what ES saves and what goes in an INI file.
 fn is_value(s: &str) -> bool {
     !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+'))
+}
+
+/// A value written to an INI file that isn't also saved by ES, such as
+/// `Auto (Game Native)` or `16:9`.
+fn is_ini_value(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.trim() == s
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+' | ' ' | ':' | '/' | '(' | ')'))
 }
 
 /// Checks an emulator's options. They end up in `es_features_<system>.cfg`, on its
@@ -159,10 +176,16 @@ pub fn validate(emulator_id: &str, settings: &[EmulatorSetting]) -> Result<(), M
             }
             if c.set.len() > 8
                 || (!c.set.is_empty() && s.ini.is_none())
-                || c.set.iter().any(|v| !is_ini_name(&v.section) || !is_ini_name(&v.key) || !is_value(&v.value))
+                || c.set.iter().any(|v| !is_ini_name(&v.section) || !is_ini_name(&v.key) || !is_ini_value(&v.value))
             {
                 return Err(bad("emulators.settings.set", &format!("{} {}", s.id, c.value)));
             }
+        }
+        if s.auto.len() > 8
+            || (!s.auto.is_empty() && s.ini.is_none())
+            || s.auto.iter().any(|v| !is_ini_name(&v.section) || !is_ini_name(&v.key) || !is_ini_value(&v.value))
+        {
+            return Err(bad("emulators.settings.auto", &s.id));
         }
         if let Some(ini) = &s.ini {
             if !crate::manifest::is_safe_rel_path(&ini.file) || !is_ini_name(&ini.section) || !is_ini_name(&ini.key) {
@@ -263,6 +286,8 @@ pub struct IniEdit {
     pub section: String,
     pub key: String,
     pub value: String,
+    /// Without Qt's `<key>\default`.
+    pub plain: bool,
 }
 
 /// What a game's options add: arguments, keys to set, and the options for
@@ -274,8 +299,9 @@ pub struct Applied {
     pub pads: HashMap<String, String>,
 }
 
-/// The game's choice for each option, else the system's; AUTO (unset, empty
-/// or `auto`) and values that aren't one of the choices change nothing.
+/// The game's choice for each option, else the system's. AUTO (unset, empty
+/// or `auto`) and values that aren't one of the choices only set the option's
+/// `auto` keys, if it has any.
 pub fn resolve(
     settings: &[EmulatorSetting],
     saved: &HashMap<String, String>,
@@ -292,7 +318,12 @@ pub fn resolve(
             .map(|v| v.trim())
             .find(|v| !v.is_empty() && !v.eq_ignore_ascii_case("auto"))
             .and_then(|v| s.choices.iter().find(|c| c.value == v));
-        let Some(choice) = pick else { continue };
+        let Some(choice) = pick else {
+            if let Some(ini) = &s.ini {
+                out.ini.extend(s.auto.iter().map(|v| ini_edit(emulator_dir, ini, &v.section, &v.key, &v.value)));
+            }
+            continue;
+        };
         if s.pads {
             if let Some(name) = PAD_OPTIONS.iter().find(|n| s.id.ends_with(&format!("_{n}"))) {
                 out.pads.insert(name.to_string(), choice.value.clone());
@@ -301,27 +332,48 @@ pub fn resolve(
         }
         out.args.extend(choice.args.iter().cloned());
         if let Some(ini) = &s.ini {
-            let file = emulator_dir.join(ini.file.replace('/', std::path::MAIN_SEPARATOR_STR));
             if choice.set.is_empty() {
-                out.ini.push(IniEdit { file, section: ini.section.clone(), key: ini.key.clone(), value: choice.value.clone() });
+                out.ini.push(ini_edit(emulator_dir, ini, &ini.section, &ini.key, &choice.value));
             } else {
-                for v in &choice.set {
-                    out.ini.push(IniEdit { file: file.clone(), section: v.section.clone(), key: v.key.clone(), value: v.value.clone() });
-                }
+                out.ini.extend(choice.set.iter().map(|v| ini_edit(emulator_dir, ini, &v.section, &v.key, &v.value)));
             }
         }
     }
     out
 }
 
-/// Sets `key=value` and `key\default=false` in `[section]`, keeping
-/// everything else in the file as it is; makes the file or section if
-/// missing.
-pub fn set_ini(path: &Path, section: &str, key: &str, value: &str) -> std::io::Result<()> {
-    let mut ini = crate::ini::Ini::load(path)?;
-    ini.set(section, &format!("{key}\\default"), "false");
-    ini.set(section, key, value);
-    ini.save(path)
+fn ini_edit(emulator_dir: &Path, target: &IniTarget, section: &str, key: &str, value: &str) -> IniEdit {
+    IniEdit {
+        file: emulator_dir.join(target.file.replace('/', std::path::MAIN_SEPARATOR_STR)),
+        section: section.to_string(),
+        key: key.to_string(),
+        value: value.to_string(),
+        plain: target.plain,
+    }
+}
+
+/// Sets each edit's `key=value` in its `[section]` (and `key\default=false`
+/// unless it's plain), in order, keeping everything else in the files as it
+/// is; makes a file or section if missing. Each file is written once.
+pub fn apply_ini(edits: &[IniEdit]) -> Result<(), (PathBuf, std::io::Error)> {
+    let mut files: Vec<&PathBuf> = Vec::new();
+    for e in edits {
+        if !files.contains(&&e.file) {
+            files.push(&e.file);
+        }
+    }
+    for file in files {
+        let failed = |e| (file.clone(), e);
+        let mut ini = crate::ini::Ini::load(file).map_err(failed)?;
+        for e in edits.iter().filter(|e| &e.file == file) {
+            if !e.plain {
+                ini.set(&e.section, &format!("{}\\default", e.key), "false");
+            }
+            ini.set(&e.section, &e.key, &e.value);
+        }
+        ini.save(file).map_err(failed)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -364,7 +416,7 @@ mod tests {
         s[4].id = "kytyps5_volume".into();
         assert!(validate("kytyps5", &s).is_err(), "not an option the pad setup reads");
         let mut s = kyty();
-        s[3].choices[1].set[0].value = "a b".into();
+        s[3].choices[1].set[0].value = "a=b".into();
         assert!(validate("kytyps5", &s).is_err());
     }
 
@@ -394,6 +446,21 @@ mod tests {
     }
 
     #[test]
+    fn auto_puts_an_options_own_keys_back() {
+        let mut s = kyty();
+        s.truncate(3);
+        s.remove(0);
+        s[1].auto = vec![IniValue { section: "Renderer".into(), key: "use_vsync".into(), value: "Auto (Game Native)".into() }];
+        validate("kytyps5", &s).unwrap();
+        let a = resolve(&s, &HashMap::new(), "ps5", "a.ps5", Path::new(""));
+        assert_eq!((a.ini.len(), a.ini[0].value.as_str()), (1, "Auto (Game Native)"));
+        let on = HashMap::from([("ps5.kytyps5_vsync".to_string(), "2".to_string())]);
+        assert_eq!(resolve(&s, &on, "ps5", "a.ps5", Path::new("")).ini[0].value, "2");
+        s[1].auto[0].value = "a=b\n".into();
+        assert!(validate("kytyps5", &s).is_err());
+    }
+
+    #[test]
     fn reads_es_settings_and_writes_the_features_file() {
         let d = std::env::temp_dir().join(format!("rua-settings-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
@@ -410,7 +477,7 @@ mod tests {
         assert!(xml.contains("<emulator name=\"kytyps5\">"));
         assert!(xml.contains("value=\"kytyps5_hdr\""));
         m.retrobat.builtin_system = true;
-        assert!(features_cfg(&m).is_none(), "RetroBat's own systems have RetroBat's options");
+        assert!(features_cfg(&m).is_none(), "RetroBat runs these with its own options");
         fs::remove_dir_all(&d).ok();
     }
 
@@ -419,6 +486,9 @@ mod tests {
         let d = std::env::temp_dir().join(format!("rua-ini-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
+        let set_ini = |file: &Path, section: &str, key: &str, value: &str| {
+            apply_ini(&[IniEdit { file: file.into(), section: section.into(), key: key.into(), value: value.into(), plain: false }])
+        };
         let ini = d.join("qt-config.ini");
         fs::write(&ini, "[Renderer]\r\nbackend=1\r\nuse_vsync\\default=true\r\nuse_vsync=2\r\n\r\n[UI]\r\nfullscreen=true\r\n").unwrap();
         set_ini(&ini, "Renderer", "use_vsync", "0").unwrap();

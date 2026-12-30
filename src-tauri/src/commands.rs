@@ -62,9 +62,17 @@ pub fn detect_retrobat_install(path: String) -> bool {
 /// What RUA writes as an add-on's `es_systems_<system>.cfg` (empty for one
 /// that fills a system of RetroBat's).
 #[cfg_attr(feature = "tauri-app", tauri::command)]
-pub fn preview_system_cfg(manifest_json: String) -> Result<String, String> {
+pub fn preview_system_cfg(manifest_json: String, retrobat_root: Option<String>) -> Result<String, String> {
     let manifest: AddonManifest =
         serde_json::from_str(&manifest_json).map_err(|e| format!("invalid manifest JSON: {e}"))?;
+    if manifest.retrobat.extends_system {
+        manifest.validate().map_err(|e| e.to_string())?;
+        // RetroBat's own list goes in it too
+        let paths = RetroBatPaths::new(retrobat_root.unwrap_or_default());
+        let system = &manifest.retrobat.system_id;
+        let theirs = paths.builtin_emulators(system).unwrap_or_else(|| "<!-- RetroBat's own emulators -->".to_string());
+        return Ok(crate::generator::extended_system_cfg(system, &paths.builtin_extensions(system), &theirs, &[&manifest]));
+    }
     let all: Result<Vec<_>, _> = manifest.systems().iter().map(|s| generate_system_cfg(&manifest, s)).collect();
     all.map(|v| v.into_iter().flatten().collect::<Vec<_>>().join("\n")).map_err(|e| e.to_string())
 }

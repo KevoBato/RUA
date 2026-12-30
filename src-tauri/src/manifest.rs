@@ -104,6 +104,12 @@ pub struct RetroBatSpec {
     /// them. RUA adds no system to EmulationStation and no launch table.
     #[serde(default)]
     pub builtin_system: bool,
+    /// The add-on adds its emulators to the choices of one of RetroBat's own
+    /// systems (such as Riverhorse to `psx`), per system and per game.
+    /// RetroBat keeps running its own emulators; RUA runs these. Here
+    /// `rom_extensions` are the system's files these emulators can open.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub extends_system: bool,
     /// The emulators this system can run games with, the default first. Each
     /// shows in EmulationStation's emulator choice for the system and its games.
     pub emulators: Vec<EmulatorSpec>,
@@ -152,6 +158,11 @@ pub struct EmulatorSpec {
     /// `Configure Ryujinx.bat`. Top-level names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
+    /// The player's settings and data in `emulator_dir`, for an emulator
+    /// that has no data folder of its own: they stay through updates, and go
+    /// with an uninstall only when the player asks. Top-level names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub data_files: Vec<String>,
     /// Files RUA copies from RetroBat's `bios` folder into the emulator
     /// before every game, such as keys and firmware.
     #[serde(default)]
@@ -162,7 +173,8 @@ pub struct EmulatorSpec {
     pub settings: Vec<crate::settings::EmulatorSetting>,
     /// How RUA sets up the player's pads in the emulator before each game,
     /// as RetroBat does for its own: `eden` for the Eden family (Eglantine,
-    /// Lichii), which also gets RetroBat's Select + Start exit shortcut.
+    /// Lichii), `duckstation` for DuckStation and its forks (Riverhorse).
+    /// Both get RetroBat's Select + Start exit shortcut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub controllers: Option<String>,
     /// RUA closes the emulator when a pad holds Select + Start, RetroBat's
@@ -201,7 +213,7 @@ pub struct TextFile {
 const TEXT_FILE_TYPES: [&str; 5] = [".txt", ".yaml", ".json", ".ini", ".properties"];
 
 /// The controller setups RUA knows (see `controls.rs`).
-pub const CONTROLLER_STYLES: [&str; 1] = ["eden"];
+pub const CONTROLLER_STYLES: [&str; 2] = ["eden", "duckstation"];
 
 /// One set of files kept in RetroBat's `bios` folder and copied into an
 /// emulator's own folder, where it reads them.
@@ -352,7 +364,10 @@ impl AddonManifest {
         if !is_system_id(&rb.system_id) {
             return Err(bad("retrobat.systemId", &rb.system_id));
         }
-        if rb.more_systems.len() > MAX_MORE_SYSTEMS || (rb.builtin_system && !rb.more_systems.is_empty()) {
+        if rb.extends_system && (rb.builtin_system || rb.emulators.iter().any(|e| e.app.is_some())) {
+            return Err(bad("retrobat.extendsSystem", &rb.system_id));
+        }
+        if rb.more_systems.len() > MAX_MORE_SYSTEMS || ((rb.builtin_system || rb.extends_system) && !rb.more_systems.is_empty()) {
             return Err(bad("retrobat.moreSystems", &rb.more_systems.len().to_string()));
         }
         let systems = self.systems();
@@ -454,6 +469,9 @@ impl EmulatorSpec {
         if self.keep.len() > 16 || self.keep.iter().any(|k| !is_file_name(k)) {
             return Err(bad("emulators.keep", &self.keep.join(" ")));
         }
+        if self.data_files.len() > 32 || self.data_files.iter().any(|k| !is_file_name(k)) {
+            return Err(bad("emulators.dataFiles", &self.data_files.join(" ")));
+        }
         if let Some(d) = &self.data_dir {
             if self.keep.iter().any(|k| k.eq_ignore_ascii_case(d)) {
                 return Err(bad("emulators.keep", d));
@@ -479,8 +497,14 @@ impl EmulatorSpec {
             }
         }
         if let Some(style) = &self.controllers {
-            // Eden-family settings live in the portable `user` folder
-            if !CONTROLLER_STYLES.contains(&style.as_str()) || self.data_dir.as_deref() != Some("user") {
+            // Eden-family settings live in the portable `user` folder,
+            // DuckStation's next to its program
+            let has_config = match style.as_str() {
+                "eden" => self.data_dir.as_deref() == Some("user"),
+                "duckstation" => self.data_files.iter().any(|f| f == crate::duckstation::CONFIG),
+                _ => false,
+            };
+            if !has_config {
                 return Err(bad("emulators.controllers", style));
             }
         }

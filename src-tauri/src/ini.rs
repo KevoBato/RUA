@@ -62,6 +62,17 @@ impl Ini {
             .and_then(|l| l.split_once('=').map(|(_, v)| v.to_string()))
     }
 
+    /// Every value of a key that can be there more than once.
+    #[cfg(test)]
+    pub fn all(&mut self, section: &str, key: &str) -> Vec<String> {
+        let (a, b) = self.section(section);
+        self.lines[a..b]
+            .iter()
+            .filter(|l| Self::key_of(l) == Some(key))
+            .filter_map(|l| l.split_once('=').map(|(_, v)| v.trim().to_string()))
+            .collect()
+    }
+
     /// The keys of `[section]`, in order.
     pub fn keys(&mut self, section: &str) -> Vec<String> {
         let (a, b) = self.section(section);
@@ -74,6 +85,12 @@ impl Ini {
             self.lines[i] = format!("{key}={value}");
             return;
         }
+        self.add(section, key, value);
+    }
+
+    /// Adds a line for `key`, next to any it already has.
+    pub fn add(&mut self, section: &str, key: &str, value: &str) {
+        let (a, b) = self.section(section);
         let mut at = b;
         while at > a && self.lines[at - 1].trim().is_empty() {
             at -= 1;

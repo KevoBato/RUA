@@ -39,6 +39,8 @@ pub struct Device {
     /// Its SDL3 gamepad mapping ("<guid>,<name>,a:b0,b:b1,..."), None for a
     /// joystick SDL has no mapping for.
     pub mapping: Option<String>,
+    /// SDL's player number for it, -1 if it has none.
+    pub player: i32,
 }
 
 pub struct Sdl {
@@ -141,6 +143,24 @@ impl Sdl {
         unsafe { self.list() }.unwrap_or_default()
     }
 
+    /// The devices as DuckStation and its forks see them: this is their own
+    /// SDL3, with the hints they set and their own list of gamepads.
+    pub fn duckstation_devices(&self, gamepads: &Path) -> Vec<Device> {
+        for (k, v) in [
+            ("SDL_JOYSTICK_RAWINPUT", "1"),
+            ("SDL_JOYSTICK_ENHANCED_REPORTS", "0"),
+            ("SDL_JOYSTICK_HIDAPI_PS5_PLAYER_LED", "0"),
+            ("SDL_JOYSTICK_HIDAPI_WII", "1"),
+            ("SDL_JOYSTICK_HIDAPI_PS3", "1"),
+        ] {
+            self.set_hint(k, v);
+        }
+        if gamepads.is_file() {
+            self.set_hint("SDL_GAMECONTROLLERCONFIG_FILE", &gamepads.display().to_string());
+        }
+        unsafe { self.list() }.unwrap_or_default()
+    }
+
     unsafe fn list(&self) -> Option<Vec<Device>> {
         type Id = u32;
         let init = self.f::<unsafe extern "C" fn(u32) -> bool>(b"SDL_InitSubSystem\0")?;
@@ -154,6 +174,7 @@ impl Sdl {
         let is_gamepad = self.f::<unsafe extern "C" fn(Id) -> bool>(b"SDL_IsGamepad\0")?;
         let mapping = self.f::<unsafe extern "C" fn(Id) -> *mut c_char>(b"SDL_GetGamepadMappingForID\0")?;
         let guid = self.f::<unsafe extern "C" fn(Id) -> SdlGuid>(b"SDL_GetJoystickGUIDForID\0")?;
+        let player = self.f::<unsafe extern "C" fn(Id) -> c_int>(b"SDL_GetJoystickPlayerIndexForID\0")?;
         let free = self.f::<unsafe extern "C" fn(*mut c_void)>(b"SDL_free\0")?;
 
         if !init(SDL_INIT_GAMEPAD) {
@@ -194,6 +215,7 @@ impl Sdl {
                     vendor: vendor(id),
                     product: product(id),
                     mapping: map,
+                    player: player(id),
                 });
             }
             free(ids as *mut c_void);

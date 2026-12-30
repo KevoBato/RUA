@@ -660,10 +660,15 @@ pub fn swap_in(new_root: &Path, target: &Path, kept: &[String], backup: &Path) -
     Ok(())
 }
 
-/// What stays in an emulator's folder through updates: its data folder and
+/// The player's own in an emulator's folder: its data folder or files.
+fn data_entries(emu: &EmulatorSpec) -> Vec<String> {
+    emu.data_dir.iter().map(|d| d.split('/').next().unwrap_or(d).to_string()).chain(emu.data_files.iter().cloned()).collect()
+}
+
+/// What stays in an emulator's folder through updates: the player's data and
 /// the manifest's `keep` entries.
 fn kept_entries(emu: &EmulatorSpec) -> Vec<String> {
-    emu.data_dir.iter().map(|d| d.split('/').next().unwrap_or(d).to_string()).chain(emu.keep.iter().cloned()).collect()
+    data_entries(emu).into_iter().chain(emu.keep.iter().cloned()).collect()
 }
 
 fn backup_dir(paths: &RetroBatPaths, manifest: &AddonManifest, emu: &EmulatorSpec) -> PathBuf {
@@ -783,6 +788,38 @@ fn write_es_file(path: &Path, contents: &str) -> Result<(), InstallError> {
     write_atomic(path, contents)
 }
 
+/// The file that puts `m`'s emulators, and those of the other add-ons for the
+/// same system, in the choices of one of RetroBat's systems. None if this
+/// RetroBat has no list of emulators for it.
+fn extended_xml(paths: &RetroBatPaths, state: &InstalledState, m: &AddonManifest) -> Option<String> {
+    let system = &m.retrobat.system_id;
+    let theirs = paths.builtin_emulators(system)?;
+    let mates: Vec<&AddonManifest> = state
+        .addons
+        .iter()
+        .map(|a| &a.manifest)
+        .filter(|o| o.retrobat.extends_system && o.retrobat.system_id.eq_ignore_ascii_case(system))
+        .collect();
+    let extensions = paths.builtin_extensions(system);
+    Some(crate::generator::extended_system_cfg(system, &extensions, &theirs, &mates))
+}
+
+/// Puts back what a RetroBat update takes away or leaves behind: the Media
+/// logos in its theme, and the copy of its emulator list for the systems an
+/// add-on extends. RUA does this whenever it starts; it isn't worth an error.
+pub fn restore_after_retrobat_update(paths: &RetroBatPaths) {
+    crate::apps::restore_theme_logos(paths);
+    let Ok(state) = load_installed(paths) else { return };
+    for a in state.addons.iter().filter(|a| a.manifest.retrobat.extends_system) {
+        let cfg = paths.system_cfg(&a.manifest.retrobat.system_id);
+        if let Some(xml) = extended_xml(paths, &state, &a.manifest) {
+            if !fs::read_to_string(&cfg).is_ok_and(|have| have == xml) {
+                let _ = write_es_file(&cfg, &xml);
+            }
+        }
+    }
+}
+
 /// Writes RUA's record and, from it, every installed add-on's launch table,
 /// `es_systems_<system>.cfg` and `es_features_<system>.cfg`. RUA's files for
 /// systems no longer installed are removed.
@@ -792,7 +829,18 @@ pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Resu
         let m = &crate::generator::with_shared_apps(&a.manifest, state.addons.iter().map(|a| &a.manifest));
         let systems = paths.addon_systems(m);
         for system in &systems {
-            let Some(system_xml) = generate_system_cfg(m, system)? else {
+            let xml = if m.retrobat.extends_system {
+                // Without RetroBat's list there's nothing to add to; that
+                // mustn't stop the other add-ons
+                let xml = extended_xml(paths, state, m);
+                if xml.is_none() {
+                    keep.push(paths.system_cfg(&system.system_id));
+                }
+                xml
+            } else {
+                generate_system_cfg(m, system)?
+            };
+            let Some(system_xml) = xml else {
                 continue;
             };
             write_atomic(&paths.launch_table(&system.system_id), &generate_launch_table(m, system)?)?;
@@ -866,11 +914,15 @@ fn install_addon_inner(
     }
     let system = &manifest.retrobat.system_id;
     let retrobat_has_it = paths.builtin_system_names().iter().any(|n| n.eq_ignore_ascii_case(system));
-    if manifest.retrobat.builtin_system && !retrobat_has_it {
+    let extends = manifest.retrobat.extends_system;
+    if (manifest.retrobat.builtin_system || extends) && !retrobat_has_it {
         return Err(InstallError::NoSuchSystem(system.clone()));
     }
     let systems = paths.addon_systems(manifest);
-    if !manifest.retrobat.builtin_system && (systems.is_empty() || (manifest.retrobat.more_systems.is_empty() && retrobat_has_it)) {
+    if extends && paths.builtin_emulators(system).is_none() {
+        return Err(GeneratorError::NoEmulatorList { id: manifest.id.clone(), system: system.clone() }.into());
+    }
+    if !manifest.retrobat.builtin_system && !extends && (systems.is_empty() || (manifest.retrobat.more_systems.is_empty() && retrobat_has_it)) {
         return Err(InstallError::SystemExists(system.clone()));
     }
     let open = crate::running::status(paths, Some(manifest)).emulators;
@@ -949,6 +1001,8 @@ fn install_addon_inner(
 
     if manifest.retrobat.builtin_system {
         step("", "system", "Giving the emulators your keys and firmware".to_string());
+    } else if extends {
+        step("", "system", format!("Adding it to the emulators of RetroBat's {system} system"));
     } else {
         let what = if systems.len() == 1 { format!("the {} system", systems[0].system_id) } else { format!("{} systems", systems.len()) };
         step("", "system", format!("Adding {what} to EmulationStation"));
@@ -1182,7 +1236,7 @@ pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool)
         let Ok(entries) = fs::read_dir(&target) else { continue };
         let mut stays: Vec<String> = emu.keep.clone();
         if !delete_data {
-            stays.extend(kept_entries(emu).into_iter().take(emu.data_dir.is_some() as usize));
+            stays.extend(data_entries(emu));
         }
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -1530,6 +1584,59 @@ mod tests {
 
     fn ps5() -> AddonManifest {
         add_on(include_str!("../../manifests/ps5.manifest.json"))
+    }
+
+    const PSX: &str = "<systemList><system><name>snes</name><emulators><emulator name=\"other\"/></emulators></system>\n<system>\n<name>psx</name><extension>.cue .chd .ZIP</extension><emulators>\n<emulator name=\"libretro\"><cores><core>swanstation</core><!--<core>old</core>--></cores></emulator>\n<emulator name=\"duckstation\"/>\n</emulators></system></systemList>";
+
+    #[test]
+    fn riverhorse_joins_retrobats_own_playstation_emulators() {
+        let paths = fake_root("extend");
+        fs::write(paths.builtin_systems_cfg(), PSX).unwrap();
+        let m = record(&paths, include_str!("../../manifests/riverhorse.manifest.json"));
+        m.validate().unwrap();
+        let xml = fs::read_to_string(paths.system_cfg("psx")).unwrap();
+        let at = |s: &str| xml.find(s).unwrap_or_else(|| panic!("{s} in {xml}"));
+        assert!(at("\"libretro\"") < at("\"duckstation\"") && at("\"duckstation\"") < at("\"riverhorse\""), "RetroBat's default stays first");
+        assert!(xml.contains("--launch -system psx -emulator %EMULATOR%") && xml.contains("incompatible_extensions=\".zip\""));
+        assert!(!xml.contains("<command>") && !xml.contains("other") && !xml.contains("<path>") && !xml.contains("old"), "only the choices change");
+        assert!(paths.features_cfg("psx").exists() && paths.launch_table("psx").exists());
+        assert_eq!(fs::read_to_string(paths.builtin_systems_cfg()).unwrap(), PSX);
+        assert!(paths.builtin_system_names().iter().any(|n| n == "psx"));
+
+        // A RetroBat update with another emulator
+        fs::write(paths.builtin_systems_cfg(), PSX.replace("\"duckstation\"", "\"newone\"")).unwrap();
+        restore_after_retrobat_update(&paths);
+        let xml = fs::read_to_string(paths.system_cfg("psx")).unwrap();
+        assert!(xml.contains("newone") && xml.contains("riverhorse") && !xml.contains("duckstation"));
+
+        // Another add-on for the same system shares its files
+        let second = include_str!("../../manifests/riverhorse.manifest.json").replace("riverhorse", "secondhorse");
+        record(&paths, &second);
+        let xml = fs::read_to_string(paths.system_cfg("psx")).unwrap();
+        assert!(xml.contains("\"riverhorse\"") && xml.contains("\"secondhorse\""));
+        uninstall_addon(&paths, "secondhorse", true).unwrap();
+        let table = fs::read_to_string(paths.launch_table("psx")).unwrap();
+        assert!(table.contains("riverhorse") && !table.contains("secondhorse"));
+
+        // Settings stay unless the player asks; RetroBat's list is back after
+        let dir = paths.rel("emulators/riverhorse");
+        fs::create_dir_all(dir.join("resources")).unwrap();
+        fs::write(dir.join("settings.ini"), "[Main]").unwrap();
+        uninstall_addon(&paths, "riverhorse", false).unwrap();
+        assert!(dir.join("settings.ini").exists() && !dir.join("resources").exists());
+        assert!(!paths.system_cfg("psx").exists() && !paths.features_cfg("psx").exists() && !paths.launch_table("psx").exists());
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn a_system_retrobat_lost_doesnt_stop_other_add_ons() {
+        let paths = fake_root("extend-lost");
+        fs::write(paths.builtin_systems_cfg(), PSX).unwrap();
+        record(&paths, include_str!("../../manifests/riverhorse.manifest.json"));
+        fs::write(paths.builtin_systems_cfg(), "<systemList></systemList>").unwrap();
+        record(&paths, include_str!("../../manifests/ps5.manifest.json"));
+        assert!(paths.system_cfg("ps5").exists());
+        fs::remove_dir_all(&paths.root).ok();
     }
 
     fn installed_as(m: &AddonManifest) -> InstalledAddon {
