@@ -820,6 +820,8 @@ pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Resu
     let record = serde_json::to_string_pretty(state).expect("plain data serializes") + "\n";
     write_atomic(&installed_state_path(paths), &record)?;
     let _ = write_atomic(&installed_copy_path(paths), &record);
+    // A theme's logo isn't worth failing an install for
+    let _ = crate::apps::keep_theme_logos(paths, state);
     Ok(())
 }
 

@@ -115,6 +115,45 @@ pub fn remove_entries(paths: &RetroBatPaths, manifest: &AddonManifest) {
     }
 }
 
+/// The Media system's logos for Carbon, RetroBat's own theme, which has none
+/// for it: in grey, and in white for the theme's dark looks.
+const CARBON_LOGOS: [(&str, &str); 2] =
+    [("medias.svg", include_str!("../art/medias.svg")), ("medias-w.svg", include_str!("../art/medias-w.svg"))];
+
+/// Keeps the Media logos in Carbon while a media app is installed, and takes
+/// them away after the last one. A theme update can remove them, so RUA calls
+/// this whenever it starts. A logo there that isn't RUA's (the theme's own,
+/// one day) stays as it is, and without Carbon there's nothing to do.
+pub fn keep_theme_logos(paths: &RetroBatPaths, installed: &crate::install::InstalledState) -> io::Result<()> {
+    let logos = paths.es_dir().join("themes").join("es-theme-carbon").join("art").join("logos");
+    if !logos.is_dir() {
+        return Ok(());
+    }
+    let wanted = installed.addons.iter().any(|a| a.manifest.is_app() && a.manifest.retrobat.system_id == "medias");
+    for (name, svg) in CARBON_LOGOS {
+        let file = logos.join(name);
+        let there = file.exists();
+        if there && !crate::retrobat::is_rua_file(&file) {
+            continue;
+        }
+        if !wanted {
+            if there {
+                fs::remove_file(&file)?;
+            }
+        } else if !fs::read_to_string(&file).is_ok_and(|have| have == svg) {
+            fs::write(&file, svg)?;
+        }
+    }
+    Ok(())
+}
+
+/// [`keep_theme_logos`] when RUA starts. A logo isn't worth an error there.
+pub fn restore_theme_logos(paths: &RetroBatPaths) {
+    if let Ok(installed) = crate::install::load_installed(paths) {
+        let _ = keep_theme_logos(paths, &installed);
+    }
+}
+
 /// Where an app is told to keep its data: these stand in for the Windows
 /// user's own folders, inside the app's data folder.
 pub fn environment(data: &Path) -> [(&'static str, PathBuf); 3] {
@@ -275,6 +314,30 @@ mod win {
 mod tests {
     use super::*;
     use crate::running::Process;
+
+    #[test]
+    fn carbon_has_the_media_logo_while_an_app_is_installed() {
+        use crate::install::{InstalledAddon, InstalledState};
+        let root = std::env::temp_dir().join(format!("rua-logos-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let paths = RetroBatPaths::new(&root);
+        let manifest: AddonManifest = serde_json::from_str(include_str!("../../manifests/stremio.manifest.json")).unwrap();
+        let mut with = InstalledState::default();
+        with.addons.push(InstalledAddon { manifest, installed_at: 0, emulators: Vec::new() });
+        let logos = paths.es_dir().join("themes").join("es-theme-carbon").join("art").join("logos");
+        keep_theme_logos(&paths, &with).unwrap();
+        assert!(!logos.exists(), "no Carbon, no folder");
+        fs::create_dir_all(&logos).unwrap();
+        keep_theme_logos(&paths, &with).unwrap();
+        assert!(logos.join("medias.svg").exists() && logos.join("medias-w.svg").exists());
+        // The theme gets one of its own: that one stays
+        fs::write(logos.join("medias.svg"), "<svg/>").unwrap();
+        keep_theme_logos(&paths, &with).unwrap();
+        keep_theme_logos(&paths, &InstalledState::default()).unwrap();
+        assert_eq!(fs::read_to_string(logos.join("medias.svg")).unwrap(), "<svg/>");
+        assert!(!logos.join("medias-w.svg").exists());
+        fs::remove_dir_all(&root).ok();
+    }
 
     #[test]
     fn two_apps_share_a_system() {

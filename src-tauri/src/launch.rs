@@ -564,6 +564,9 @@ pub fn run_from_env() -> i32 {
     let result = parse_args(&args)
         .and_then(|a| check_game(&a.rom).and_then(|_| resolve(&paths, &a)))
         .and_then(|launch| {
+            if launch.app.is_some() {
+                crate::apps::restore_theme_logos(&paths);
+            }
             let started = std::time::Instant::now();
             let ended = run(&launch);
             // The loader just closes without it

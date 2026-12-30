@@ -337,7 +337,11 @@ own systems (Switch) need nothing reloaded.
   `manifests/nuvio.manifest.json`) are apps (`"app"` in the manifest), not
   emulators. They share a `medias` system, "Media" in the menu, where each has one
   entry (`roms\medias\stremio.app`) that opens it; uninstalling one leaves the
-  other. They only come as installers, so RUA takes the files out and never
+  other. RetroBat's Carbon theme has no logo for `medias`, so RUA adds its own
+  (`src-tauri/art`) to the theme's `art\logos` with the first of these apps and
+  removes it with the last. A theme update can remove it: RUA puts it back when
+  it starts, when RetroBat starts with the Control Center on, and when one of
+  the apps opens. A logo that isn't RUA's is left alone. They only come as installers, so RUA takes the files out and never
   runs them: nothing is installed in Windows. `APPDATA`, `LOCALAPPDATA` and
   WebView2's folder point into the app's `data` folder, which is kept through
   updates. Nuvio is the exception for its sign-in, which it keeps in the Windows
@@ -450,6 +454,8 @@ To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
 - `stremio.svg`: from Stremio's [brand files](https://github.com/Stremio/stremio-brand);
   `nuvio.png`: from Nuvio Desktop (GPL-3.0). Both keep their own colours
   (`color: true`).
+- `src-tauri/art/medias.svg`, `medias-w.svg` (for the Carbon theme, not RUA): drawn
+  for RUA.
 
 The logos are trademarks of Nintendo and Sony and are only used to name the
 systems. RUA isn't made or endorsed by either.

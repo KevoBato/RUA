@@ -180,6 +180,7 @@ pub fn run() {
                 if let Err(e) = portable::ensure_menu_entry(&root, name) {
                     eprintln!("RUA: couldn't write {}: {e}", portable::MENU_FILE);
                 }
+                apps::restore_theme_logos(&retrobat::RetroBatPaths::new(&root));
             }
             window.build()?;
             Ok(())

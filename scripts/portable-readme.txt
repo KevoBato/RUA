@@ -18,6 +18,10 @@ What RUA writes
   emulationstation\.emulationstation\scripts\start\rua-control-center.bat
   and turns RetroBat's own in-game panel off.
 
+  While Stremio or Nuvio is installed, RUA keeps a Media logo in RetroBat's
+  Carbon theme: medias.svg and medias-w.svg in
+  emulationstation\.emulationstation\themes\es-theme-carbon\art\logos.
+
 Remove
   If the Control Center is on, turn it off in RUA first. Then
   delete RetroBat\emulators\rua and RetroBat\system\es_menu\RUA.menu.
