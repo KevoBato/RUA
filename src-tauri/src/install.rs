@@ -789,7 +789,7 @@ fn write_es_file(path: &Path, contents: &str) -> Result<(), InstallError> {
 pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Result<(), InstallError> {
     let mut keep: Vec<PathBuf> = Vec::new();
     for a in &state.addons {
-        let m = &a.manifest;
+        let m = &crate::generator::with_shared_apps(&a.manifest, state.addons.iter().map(|a| &a.manifest));
         let systems = paths.addon_systems(m);
         for system in &systems {
             let Some(system_xml) = generate_system_cfg(m, system)? else {

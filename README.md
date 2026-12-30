@@ -32,8 +32,8 @@ RetroBat expects, and updates and uninstalls them.
 | **Switch 2** | A system of its own | [Eglantine](https://github.com/Eglantine-Community/Eglantine), [Lichii](https://github.com/zortos293/lichii) |
 | **PS5** | A system of its own (very early emulation) | [KytyPS5](https://github.com/KytyPS5/KytyPS5) |
 | **Open Arcade Loader** | 19 arcade systems, for Windows and Linux arcade games | [Open Arcade Loader](https://github.com/openarcadeloader/openarcadeloader) by [aderumier](https://github.com/aderumier) (Team Pixel Nostalgia) |
-| **Nuvio** | Media: a streaming app with a system of its own | [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) |
-| **Stremio** | Media: a streaming app with a system of its own | [Stremio](https://github.com/Stremio/stremio-shell-ng) |
+| **Nuvio** | A streaming app, in the Media system | [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) |
+| **Stremio** | A streaming app, in the Media system | [Stremio](https://github.com/Stremio/stremio-shell-ng) |
 
 > [!NOTE]
 > RUA is a pre-release, tested in RetroBat 8.4.1 with a few real games per
@@ -335,8 +335,9 @@ own systems (Switch) need nothing reloaded.
   out of Windows Defender's scans; deleting one brings the question back.
 - **Stremio** and **Nuvio** (`manifests/stremio.manifest.json`,
   `manifests/nuvio.manifest.json`) are apps (`"app"` in the manifest), not
-  emulators: each has a system with one entry (`roms\stremio\stremio.app`) that
-  opens it. They only come as installers, so RUA takes the files out and never
+  emulators. They share a `medias` system, "Media" in the menu, where each has one
+  entry (`roms\medias\stremio.app`) that opens it; uninstalling one leaves the
+  other. They only come as installers, so RUA takes the files out and never
   runs them: nothing is installed in Windows. `APPDATA`, `LOCALAPPDATA` and
   WebView2's folder point into the app's `data` folder, which is kept through
   updates. Nuvio is the exception for its sign-in, which it keeps in the Windows
@@ -437,7 +438,7 @@ what it has.
 ## System logos
 
 The posters and backdrops show each system's logo from `ui/logos/<system>.svg`
-(the add-on's `systemId`), drawn in white and centred on the system's own
+(the add-on's `systemId`, or an app's own id), drawn in white and centred on the system's own
 colours. A system without an entry shows its name on generated colours instead.
 To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
 `ui/app.js`.

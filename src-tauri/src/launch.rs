@@ -230,10 +230,13 @@ pub fn resolve(paths: &RetroBatPaths, launch: &LaunchArgs) -> Result<Launch, Lau
     if !table.system_id.eq_ignore_ascii_case(system) {
         return Err(LaunchError::Table { path: shown, reason: format!("it is for \"{}\"", table.system_id) });
     }
+    // An app is picked by its own entry (`stremio.app`), not by ES
+    let opened = std::path::Path::new(rom).file_stem().and_then(|s| s.to_str()).unwrap_or("");
     let entry = table
         .emulators
         .iter()
-        .find(|e| !emulator.is_empty() && e.id.eq_ignore_ascii_case(emulator))
+        .find(|e| e.app.is_some() && e.id.eq_ignore_ascii_case(opened))
+        .or(table.emulators.iter().find(|e| !emulator.is_empty() && e.id.eq_ignore_ascii_case(emulator)))
         .or(table.emulators.first())
         .ok_or(LaunchError::Empty { path: shown })?;
 

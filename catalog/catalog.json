@@ -2,7 +2,7 @@
   "manifests": [
     {
       "category": "media",
-      "description": "Nuvio in RetroBat: a free, open-source media app that turns the sources you bring into a library with artwork, ratings and subtitles, and keeps your place. It opens full screen from its own system and works with an Xbox-style controller. Nuvio is developed by NuvioMedia; RUA downloads it from its official GitHub releases.",
+      "description": "Nuvio in RetroBat: a free, open-source media app that turns the sources you bring into a library with artwork, ratings and subtitles, and keeps your place. It opens full screen from RetroBat's Media system and works with an Xbox-style controller. Nuvio is developed by NuvioMedia; RUA downloads it from its official GitHub releases.",
       "id": "nuvio",
       "name": "Nuvio",
       "requirements": {
@@ -42,7 +42,8 @@
         "romExtensions": [
           ".app"
         ],
-        "systemId": "nuvio"
+        "systemId": "medias",
+        "systemName": "Media"
       },
       "schemaVersion": "1.0",
       "status": "beta",
@@ -1390,7 +1391,7 @@
     },
     {
       "category": "media",
-      "description": "Stremio in RetroBat: movies, shows and channels in one library that follows your Stremio account. It opens full screen from its own system, and what it plays comes from the Stremio add-ons you choose. Stremio is developed by Smart Code; RUA follows the versions on its official GitHub and downloads each one from Stremio's own server, as GitHub doesn't carry the Windows app.",
+      "description": "Stremio in RetroBat: movies, shows and channels in one library that follows your Stremio account. It opens full screen from RetroBat's Media system, and what it plays comes from the Stremio add-ons you choose. Stremio is developed by Smart Code; RUA follows the versions on its official GitHub and downloads each one from Stremio's own server, as GitHub doesn't carry the Windows app.",
       "id": "stremio",
       "name": "Stremio",
       "requirements": {
@@ -1429,7 +1430,8 @@
         "romExtensions": [
           ".app"
         ],
-        "systemId": "stremio"
+        "systemId": "medias",
+        "systemName": "Media"
       },
       "schemaVersion": "1.0",
       "status": "beta",
@@ -4807,5 +4809,5 @@
     }
   ],
   "schema": 3,
-  "sequence": 12
+  "sequence": 13
 }

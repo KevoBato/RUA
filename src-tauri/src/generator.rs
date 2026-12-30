@@ -99,9 +99,11 @@ pub fn render_system_entry(manifest: &AddonManifest, system: &SystemSpec) -> Str
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // Each app has its own entry: there's nothing to choose
+    let emulators = if manifest.is_app() { String::new() } else { format!("\n    <emulators>\n{emulators}\n    </emulators>") };
 
     // As RetroBat lists KODI: a media app, with nothing to scrape
-    let is_app = manifest.default_emulator().app.is_some();
+    let is_app = manifest.is_app();
     let maker = if is_app { "\n    <manufacturer>Medias</manufacturer>" } else { "" };
     let platform = if is_app { "ignore" } else { &sys_id };
 
@@ -111,14 +113,29 @@ pub fn render_system_entry(manifest: &AddonManifest, system: &SystemSpec) -> Str
     <fullname>{name}</fullname>{maker}
     <path>~\..\roms\{sys_id}</path>
     <extension>{exts}</extension>
-    <command>{command}</command>
-    <emulators>
-{emulators}
-    </emulators>
+    <command>{command}</command>{emulators}
     <platform>{platform}</platform>
     <theme>{sys_id}</theme>
   </system>"#
     )
+}
+
+/// One of `installed` with the apps of the others that share its system, such
+/// as Stremio and Nuvio in `medias`: EmulationStation and `RUA.exe --launch`
+/// then see one system with all of them, whichever add-on is written.
+pub fn with_shared_apps<'a>(manifest: &AddonManifest, installed: impl Iterator<Item = &'a AddonManifest>) -> AddonManifest {
+    let mut merged = manifest.clone();
+    if !manifest.is_app() {
+        return merged;
+    }
+    let mates: Vec<&AddonManifest> = installed
+        .filter(|m| m.is_app() && m.retrobat.system_id.eq_ignore_ascii_case(&manifest.retrobat.system_id))
+        .collect();
+    if mates.len() > 1 {
+        merged.name = mates.iter().map(|m| m.name.as_str()).collect::<Vec<_>>().join(" and ");
+        merged.retrobat.emulators = mates.iter().flat_map(|m| m.retrobat.emulators.clone()).collect();
+    }
+    merged
 }
 
 /// An add-on system's own `es_systems_<system>.cfg`. None for an add-on that

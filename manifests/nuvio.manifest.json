@@ -6,9 +6,10 @@
   "subcategory": "streaming",
   "version": "0.1.0",
   "status": "beta",
-  "description": "Nuvio in RetroBat: a free, open-source media app that turns the sources you bring into a library with artwork, ratings and subtitles, and keeps your place. It opens full screen from its own system and works with an Xbox-style controller. Nuvio is developed by NuvioMedia; RUA downloads it from its official GitHub releases.",
+  "description": "Nuvio in RetroBat: a free, open-source media app that turns the sources you bring into a library with artwork, ratings and subtitles, and keeps your place. It opens full screen from RetroBat's Media system and works with an Xbox-style controller. Nuvio is developed by NuvioMedia; RUA downloads it from its official GitHub releases.",
   "retrobat": {
-    "systemId": "nuvio",
+    "systemId": "medias",
+    "systemName": "Media",
     "romExtensions": [
       ".app"
     ],

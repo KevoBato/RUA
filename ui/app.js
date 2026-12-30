@@ -219,7 +219,7 @@ async function startUninstall(m, deleteData) {
     const refreshed = !builtin(m) && await call("refresh_emulation_station", { retrobatRoot: state.retrobatRoot }).catch(() => false);
     state.job.step = builtin(m)
       ? `${m.name} is uninstalled. RetroBat's ${m.retrobat.systemId} system is still there, without these emulators.`
-      : `${m.name} is uninstalled${refreshed ? ", and RetroBat has dropped " + theSystems(m) : ""}.${isApp(m) ? "" : ` Your games in ${romsFolders(m)} are still there.`}`;
+      : `${m.name} is uninstalled${refreshed ? (isApp(m) ? " and gone from RetroBat's menu" : ", and RetroBat has dropped " + theSystems(m)) : ""}.${isApp(m) ? "" : ` Your games in ${romsFolders(m)} are still there.`}`;
   } catch (e) {
     state.job.done = true;
     state.job.error = errorText(e);
@@ -371,8 +371,8 @@ function back() {
 // ---------------------------------------------------------------- generated art
 // An add-on can bring several systems (an arcade loader's, one per board)
 const systemsOf = (m) => [m.retrobat.systemId, ...(m.retrobat.moreSystems || []).map((s) => s.systemId)];
-const systemLabel = (m) => systemsOf(m).length > 1 ? `${systemsOf(m).length} systems` : m.retrobat.systemId;
-const theSystems = (m) => systemsOf(m).length > 1 ? `its ${systemsOf(m).length} systems` : `the ${m.retrobat.systemId} system`;
+const systemLabel = (m) => isApp(m) ? m.retrobat.systemName : systemsOf(m).length > 1 ? `${systemsOf(m).length} systems` : m.retrobat.systemId;
+const theSystems = (m) => isApp(m) ? `it in the ${m.retrobat.systemName} system` : systemsOf(m).length > 1 ? `its ${systemsOf(m).length} systems` : `the ${m.retrobat.systemId} system`;
 const romsFolders = (m) => systemsOf(m).length > 1 ? "the roms folders" : `roms\\${m.retrobat.systemId}`;
 
 // Systems with art of their own get their official logo (ui/logos, taken
@@ -395,7 +395,7 @@ const SYSTEM_ART = {
   arcade: { logo: true, tint: ["#14b8a6", "#7c3aed"], bg: "radial-gradient(120% 70% at 50% 38%, #1fb8a5 0%, #0f766e 38%, #1e2a63 78%, #0b0a24 100%)" },
 };
 
-const artId = (m) => systemsOf(m).length > 1 ? m.subcategory : m.retrobat.systemId;
+const artId = (m) => isApp(m) ? m.id : systemsOf(m).length > 1 ? m.subcategory : m.retrobat.systemId;
 
 function artMark(m, backdrop) {
   const id = artId(m);
@@ -510,7 +510,7 @@ function homePage() {
       art(featured, { name: false, backdrop: true }),
       el("div", { class: "hero-body" },
         el("span", { class: "eyebrow" }, el("span", { class: "pulse" }),
-          `Featured · ${CATEGORY[featured.category]} · ${systemLabel(featured)}`),
+          `Featured · ${CATEGORY[featured.category]} · ${isApp(featured) ? cap(featured.subcategory) : systemLabel(featured)}`),
         el("h1", { class: "hero-title" }, featured.name),
         el("p", { class: "hero-desc" }, featured.description || featured.warnings[0] || ""),
         el("div", { class: "hero-actions" },
@@ -776,7 +776,7 @@ function addonPage(route) {
       poster,
       el("div", { class: "detail-info" },
         el("span", { class: "eyebrow" }, el("span", { class: "pulse" }),
-          `${CATEGORY[m.category]} · ${systemLabel(m)}`),
+          `${CATEGORY[m.category]} · ${isApp(m) ? cap(m.subcategory) : systemLabel(m)}`),
         el("h1", { class: "detail-title" }, m.name),
         el("p", { class: "meta" }, `${cap(m.subcategory)} · v${m.version}`),
         el("div", { class: "tags" }, needsTags(m))),
@@ -796,7 +796,7 @@ function addonPage(route) {
     ["Version", m.version],
     ["Status", cap(m.status)],
     ["Category", `${CATEGORY[m.category]} · ${cap(m.subcategory)}`],
-    [systemsOf(m).length > 1 ? "Systems" : "System", systemsOf(m).join(", ")],
+    [systemsOf(m).length > 1 ? "Systems" : "System", isApp(m) ? systemLabel(m) : systemsOf(m).join(", ")],
     !isApp(m) && ["Emulators", m.retrobat.emulators.map((e) => e.name).join(", ")],
     !isApp(m) && ["ROM types", m.retrobat.romExtensions.join(" ")],
     !isApp(m) && ["BIOS / keys", m.retrobat.requiresBios ? "You supply them" : "Not needed"],
@@ -875,7 +875,7 @@ function uninstallPanel(m) {
   const box = el("input", { type: "checkbox", checked: state.deleteData, on: { change: () => (state.deleteData = box.checked) } });
   return el("div", { class: "panel job failed" },
     el("h3", {}, `Uninstall ${m.name}?`),
-    el("p", {}, isApp(m) ? `Removes ${names} and ${theSystems(m)} from RetroBat.`
+    el("p", {}, isApp(m) ? `Removes ${names} from RetroBat and its ${m.retrobat.systemName} system.`
       : builtin(m)
       ? `Removes ${names} from RetroBat. RetroBat's ${m.retrobat.systemId} system and its own files stay, and so do your games and the bios folder.`
       : `Removes ${names} and ${theSystems(m)} from RetroBat. Your games in ${romsFolders(m)} and the bios folder stay.`),
@@ -903,6 +903,7 @@ function overviewTab(m) {
         ? `Fills RetroBat's own “${m.retrobat.systemId}” system: RetroBat runs the emulators, RUA only gets them.`
         : systemsOf(m).length > 1
         ? `Adds ${systemsOf(m).length} systems to EmulationStation, each in its own es_systems_<system>.cfg. A system your RetroBat already has stays as it is.`
+        : isApp(m) ? `Goes in RetroBat's ${m.retrobat.systemName} system, which RUA adds with the first media app you install and removes with the last.`
         : `Adds a “${m.retrobat.systemId}” system to EmulationStation in its own es_systems_${m.retrobat.systemId}.cfg.`)),
     shotsPanel(m),
     emulatorsPanel(m),

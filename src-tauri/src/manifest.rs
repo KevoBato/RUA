@@ -298,6 +298,11 @@ impl AddonManifest {
         &self.retrobat.emulators[0]
     }
 
+    /// Whether it brings apps (Stremio, Nuvio) rather than emulators.
+    pub fn is_app(&self) -> bool {
+        self.default_emulator().app.is_some()
+    }
+
     /// Every system of the add-on, the first one first.
     pub fn systems(&self) -> Vec<SystemSpec> {
         let rb = &self.retrobat;
@@ -381,9 +386,9 @@ impl AddonManifest {
                 return Err(bad("retrobat.romExtensions", ext));
             }
         }
-        // An app's system holds that one app
+        // An app's system holds only apps, its own and other add-ons'
         if rb.emulators.iter().any(|e| e.app.is_some())
-            && (rb.emulators.len() != 1 || rb.builtin_system || !rb.more_systems.is_empty() || rb.rom_extensions != [crate::apps::APP_EXT])
+            && (rb.emulators.iter().any(|e| e.app.is_none()) || rb.builtin_system || !rb.more_systems.is_empty() || rb.rom_extensions != [crate::apps::APP_EXT])
         {
             return Err(bad("retrobat.emulators.app", &rb.system_id));
         }
