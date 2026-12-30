@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: The app builds
+        working-directory: src-tauri
+        run: cargo check --locked --features tauri-app
+      - name: The UI script parses
+        run: node --check ui/app.js

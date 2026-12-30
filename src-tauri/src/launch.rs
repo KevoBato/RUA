@@ -395,7 +395,10 @@ fn set_up_pads(launch: &Launch, setup: &PadSetup) {
     let raw_input = !setup.options.no_raw_input;
     let devices = crate::sdl::Sdl::load(&launch.sdl_dll).map(|sdl| sdl.devices(version, raw_input)).unwrap_or_default();
     let pads = crate::controls::match_players(&setup.players, &devices);
-    let mut ini = crate::ini::Ini::load(&setup.config);
+    // Unreadable: the emulator keeps the pads it has
+    let Ok(mut ini) = crate::ini::Ini::load(&setup.config) else {
+        return;
+    };
     match setup.style.as_str() {
         "eden" => {
             if !devices.is_empty() {
@@ -539,11 +542,21 @@ pub fn run_from_env() -> i32 {
     let paths = RetroBatPaths::new(root);
     let result = parse_args(&args)
         .and_then(|a| resolve(&paths, &a))
-        .and_then(|launch| run(&launch));
+        .and_then(|launch| {
+            let started = std::time::Instant::now();
+            let ended = run(&launch);
+            // The loader just closes without it
+            let squashfs = launch.args.iter().any(|a| a.to_ascii_lowercase().ends_with(".squashfs"));
+            if ended.is_ok() && squashfs && started.elapsed().as_secs() < 15 && !crate::notice::winfsp_installed() {
+                crate::notice::show("The game closed straight away. Games in .squashfs files need WinFsp, which isn't on this PC.\n\nGet it for free from winfsp.dev.");
+            }
+            ended
+        });
     match result {
         Ok(code) => code,
         Err(e) => {
             log_error(&paths, &args, &e);
+            crate::notice::show(&format!("The game couldn't start: {e}.\n\nOpen RUA to check or reinstall the add-on."));
             1
         }
     }

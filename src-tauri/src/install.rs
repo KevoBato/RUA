@@ -59,11 +59,51 @@ pub enum InstallError {
     },
     #[error(transparent)]
     Generate(#[from] GeneratorError),
+    /// The UI knows it by this text.
+    #[error("cancelled")]
+    Cancelled,
+    #[error("not enough space on the drive: this needs {}, and {} is free", gb(*need), gb(*free))]
+    NoSpace { need: u64, free: u64 },
+    #[error("RUA's record of what's installed is damaged, so RUA won't change anything: {path} ({reason})")]
+    Record { path: String, reason: String },
 }
 
 fn io_err(what: &'static str, path: &Path) -> impl FnOnce(io::Error) -> InstallError {
     let path = path.display().to_string();
     move |source| InstallError::Io { what, path, source }
+}
+
+fn gb(bytes: u64) -> String {
+    format!("{:.1} GB", bytes as f64 / (1u64 << 30) as f64)
+}
+
+/// Free space for this user on the drive of `dir`, if Windows says.
+#[cfg(windows)]
+pub(crate) fn free_space(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDiskFreeSpaceExW(dir: *const u16, free: *mut u64, total: *mut u64, all_free: *mut u64) -> i32;
+    }
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0u64;
+    // SAFETY: a NUL-terminated path, and the two pointers that may be null are
+    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+    (ok != 0).then_some(free)
+}
+
+#[cfg(not(windows))]
+pub(crate) fn free_space(_dir: &Path) -> Option<u64> {
+    None
+}
+
+/// Refuses when `bytes` more wouldn't fit, leaving a little room to spare.
+pub(crate) fn check_space(bytes: u64, free: Option<u64>) -> Result<(), InstallError> {
+    let need = bytes.saturating_add(256 << 20);
+    match free {
+        Some(free) if free < need => Err(InstallError::NoSpace { need, free }),
+        _ => Ok(()),
+    }
 }
 
 /// One file to fetch for an emulator, with the checksum to hold it to.
@@ -404,6 +444,16 @@ pub fn download(
     dir: &Path,
     progress: &dyn Fn(Progress),
 ) -> Result<(PathBuf, String), InstallError> {
+    download_until(dl, dir, progress, &|| false)
+}
+
+/// [`download`], stopping when `cancelled` says so.
+fn download_until(
+    dl: &ResolvedDownload,
+    dir: &Path,
+    progress: &dyn Fn(Progress),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(PathBuf, String), InstallError> {
     fs::create_dir_all(dir).map_err(io_err("couldn't create", dir))?;
     // The name comes from GitHub: keep only what is safe in a file name
     let safe: String = dl
@@ -425,6 +475,7 @@ pub fn download(
         .header("Content-Length")
         .and_then(|v| v.parse::<u64>().ok())
         .or(dl.size);
+    check_space(total.unwrap_or(0), free_space(dir))?;
     let part = dest.with_extension("part");
     let mut out = File::create(&part).map_err(io_err("couldn't create", &part))?;
     let mut body = response.into_reader();
@@ -432,6 +483,11 @@ pub fn download(
     let mut buf = vec![0u8; 1 << 16];
     let (mut done, mut last_report) = (0u64, 0u64);
     loop {
+        if cancelled() {
+            drop(out);
+            let _ = fs::remove_file(&part);
+            return Err(InstallError::Cancelled);
+        }
         let n = body.read(&mut buf).map_err(|e| failed(e.to_string()))?;
         if n == 0 {
             break;
@@ -473,13 +529,23 @@ pub fn download(
 /// Unzips `zip_path` into the empty folder `into`. Refuses entries that would
 /// land outside it (`..`, absolute paths).
 pub fn unzip(zip_path: &Path, into: &Path) -> Result<usize, InstallError> {
+    unzip_until(zip_path, into, &|| false)
+}
+
+/// [`unzip`], stopping when `cancelled` says so.
+pub(crate) fn unzip_until(zip_path: &Path, into: &Path, cancelled: &dyn Fn() -> bool) -> Result<usize, InstallError> {
     let name = zip_path.display().to_string();
     let bad = |reason: String| InstallError::Unzip { file: name.clone(), reason };
     let file = File::open(zip_path).map_err(io_err("couldn't open", zip_path))?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| bad(e.to_string()))?;
     fs::create_dir_all(into).map_err(io_err("couldn't create", into))?;
+    let unpacked = archive.decompressed_size().and_then(|n| u64::try_from(n).ok()).unwrap_or(0);
+    check_space(unpacked, free_space(into))?;
     let mut files = 0;
     for i in 0..archive.len() {
+        if cancelled() {
+            return Err(InstallError::Cancelled);
+        }
         let mut entry = archive.by_index(i).map_err(|e| bad(e.to_string()))?;
         let Some(rel) = entry.enclosed_name() else {
             return Err(bad(format!("{} points outside the folder", entry.name())));
@@ -517,6 +583,20 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// Renames, trying again for two seconds: a virus scanner can hold files that
+/// were only just unzipped.
+fn rename_patiently(from: &Path, to: &Path) -> io::Result<()> {
+    for _ in 0..10 {
+        match fs::rename(from, to) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(32) => {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            done => return done,
+        }
+    }
+    fs::rename(from, to)
+}
+
 /// Puts the new program files `new_root` in place at the emulator's folder.
 /// An existing folder goes to `backup` (the previous backup of it is dropped),
 /// and the `kept` entries in it (the data folder, files that are RetroBat's)
@@ -526,9 +606,9 @@ pub fn swap_in(new_root: &Path, target: &Path, kept: &[String], backup: &Path) -
     let mut moved: Vec<&String> = Vec::new();
     let put_back = |moved: &[&String]| {
         for k in moved {
-            let _ = fs::rename(new_root.join(k), backup.join(k));
+            let _ = rename_patiently(&new_root.join(k), &backup.join(k));
         }
-        let _ = fs::rename(backup, target);
+        let _ = rename_patiently(backup, target);
     };
     if target.exists() {
         if backup.exists() {
@@ -551,7 +631,7 @@ pub fn swap_in(new_root: &Path, target: &Path, kept: &[String], backup: &Path) -
                 } else if new.exists() {
                     fs::remove_file(&new)?;
                 }
-                fs::rename(&old, &new)
+                rename_patiently(&old, &new)
             })();
             if let Err(e) = result {
                 put_back(&moved);
@@ -563,7 +643,7 @@ pub fn swap_in(new_root: &Path, target: &Path, kept: &[String], backup: &Path) -
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(io_err("couldn't create", parent))?;
     }
-    if let Err(e) = fs::rename(new_root, target) {
+    if let Err(e) = rename_patiently(new_root, target) {
         if backup.exists() && !target.exists() {
             put_back(&moved);
         }
@@ -578,17 +658,101 @@ fn kept_entries(emu: &EmulatorSpec) -> Vec<String> {
     emu.data_dir.iter().map(|d| d.split('/').next().unwrap_or(d).to_string()).chain(emu.keep.iter().cloned()).collect()
 }
 
+fn backup_dir(paths: &RetroBatPaths, manifest: &AddonManifest, emu: &EmulatorSpec) -> PathBuf {
+    paths.user_rua_dir().join("backups").join(&manifest.id).join(&emu.id)
+}
+
+/// The folders an emulator was unzipped to (`<emulator>-<unix time>`), the
+/// newest first.
+fn staging_dirs(paths: &RetroBatPaths, emu: &EmulatorSpec) -> Vec<PathBuf> {
+    let prefix = format!("{}-", emu.id);
+    let mut found: Vec<(u64, PathBuf)> = fs::read_dir(paths.user_rua_dir().join("tmp"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| Some((e.file_name().to_str()?.strip_prefix(&prefix)?.parse().ok()?, e.path())))
+        .collect();
+    found.sort();
+    found.into_iter().rev().map(|(_, p)| p).collect()
+}
+
+/// Whether [`swap_in`] was cut off (RUA was ended, the power went) with the
+/// old folder still set aside.
+fn swap_cut_off(paths: &RetroBatPaths, manifest: &AddonManifest, emu: &EmulatorSpec) -> bool {
+    !paths.emulator_dir(emu).exists() && backup_dir(paths, manifest, emu).exists()
+}
+
+/// Puts back what a cut off [`swap_in`] had set aside, with the player's data,
+/// which can be in the backup or already in the new copy.
+fn recover(paths: &RetroBatPaths, manifest: &AddonManifest) -> Result<(), InstallError> {
+    for emu in &manifest.retrobat.emulators {
+        if !swap_cut_off(paths, manifest, emu) {
+            continue;
+        }
+        let (target, backup) = (paths.emulator_dir(emu), backup_dir(paths, manifest, emu));
+        for staging in staging_dirs(paths, emu) {
+            let Some(root) = program_root(&staging, &emu.executable) else { continue };
+            for k in kept_entries(emu) {
+                let (at, home) = (root.join(&k), backup.join(&k));
+                if at.exists() && !home.exists() {
+                    rename_patiently(&at, &home).map_err(io_err("couldn't put back", &at))?;
+                }
+            }
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(io_err("couldn't create", parent))?;
+        }
+        rename_patiently(&backup, &target).map_err(io_err("couldn't put back", &target))?;
+    }
+    Ok(())
+}
+
+/// Removes this add-on's unzipped files, but never while they may hold the
+/// player's data.
+fn clean_staging(paths: &RetroBatPaths, manifest: &AddonManifest) {
+    for emu in &manifest.retrobat.emulators {
+        if !swap_cut_off(paths, manifest, emu) {
+            for dir in staging_dirs(paths, emu) {
+                let _ = fs::remove_dir_all(dir);
+            }
+        }
+    }
+    // Only goes when it's empty
+    let _ = fs::remove_dir(paths.user_rua_dir().join("tmp"));
+}
+
 // ---- installed state and system files ----
 
 pub fn installed_state_path(paths: &RetroBatPaths) -> PathBuf {
     paths.user_rua_dir().join("installed.json")
 }
 
+/// The copy of the record written after each change.
+fn installed_copy_path(paths: &RetroBatPaths) -> PathBuf {
+    paths.user_rua_dir().join("installed.json.bak")
+}
+
+/// What's installed, to look at. To change it, use [`load_installed`].
 pub fn read_installed(paths: &RetroBatPaths) -> InstalledState {
-    fs::read_to_string(installed_state_path(paths))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    load_installed(paths).unwrap_or_default()
+}
+
+/// What's installed: nothing without a record, its copy when the record is
+/// damaged, and an error when both are. Taking a damaged record for an empty
+/// one would remove every other add-on's systems at the next change.
+pub fn load_installed(paths: &RetroBatPaths) -> Result<InstalledState, InstallError> {
+    let path = installed_state_path(paths);
+    let raw = match fs::read(&path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(InstalledState::default()),
+        Err(e) => return Err(io_err("couldn't read", &path)(e)),
+    };
+    serde_json::from_slice(&raw).or_else(|e| {
+        fs::read(installed_copy_path(paths))
+            .ok()
+            .and_then(|copy| serde_json::from_slice(&copy).ok())
+            .ok_or_else(|| InstallError::Record { path: path.display().to_string(), reason: e.to_string() })
+    })
 }
 
 fn write_atomic(path: &Path, contents: &str) -> Result<(), InstallError> {
@@ -645,10 +809,10 @@ pub fn write_system_files(paths: &RetroBatPaths, state: &InstalledState) -> Resu
             }
         }
     }
-    write_atomic(
-        &installed_state_path(paths),
-        &(serde_json::to_string_pretty(state).expect("plain data serializes") + "\n"),
-    )
+    let record = serde_json::to_string_pretty(state).expect("plain data serializes") + "\n";
+    write_atomic(&installed_state_path(paths), &record)?;
+    let _ = write_atomic(&installed_copy_path(paths), &record);
+    Ok(())
 }
 
 // ---- the whole install ----
@@ -661,17 +825,22 @@ pub fn install_addon(
     manifest: &AddonManifest,
     progress: &dyn Fn(Progress),
 ) -> Result<InstalledAddon, InstallError> {
-    let result = install_addon_inner(paths, manifest, progress);
-    // Unzipped files never outlive the install, whatever happened
-    let tmp_dir = paths.user_rua_dir().join("tmp");
+    install_addon_until(paths, manifest, progress, &|| false)
+}
+
+/// [`install_addon`], which `cancelled` can stop until the first emulator is
+/// put in place. Nothing has been changed then.
+pub fn install_addon_until(
+    paths: &RetroBatPaths,
+    manifest: &AddonManifest,
+    progress: &dyn Fn(Progress),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<InstalledAddon, InstallError> {
+    let result = install_addon_inner(paths, manifest, progress, cancelled);
     if result.is_err() {
-        if let Ok(entries) = fs::read_dir(&tmp_dir) {
-            for e in entries.flatten() {
-                let _ = fs::remove_dir_all(e.path());
-            }
-        }
+        let _ = recover(paths, manifest);
     }
-    let _ = fs::remove_dir(&tmp_dir);
+    clean_staging(paths, manifest);
     result
 }
 
@@ -679,6 +848,7 @@ fn install_addon_inner(
     paths: &RetroBatPaths,
     manifest: &AddonManifest,
     progress: &dyn Fn(Progress),
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<InstalledAddon, InstallError> {
     manifest.validate().map_err(|e| InstallError::Invalid(e.to_string()))?;
     if !RetroBatPaths::is_valid_install(&paths.root) {
@@ -697,6 +867,10 @@ fn install_addon_inner(
     if !open.is_empty() {
         return Err(InstallError::Running(open.join(", ")));
     }
+    // Fails now, before any download, if it's damaged
+    let before = load_installed(paths)?;
+    recover(paths, manifest)?;
+    clean_staging(paths, manifest);
     let step = |emulator: &str, step: &str, detail: String| {
         progress(Progress::Step { emulator: emulator.to_string(), step: step.to_string(), detail })
     };
@@ -704,58 +878,63 @@ fn install_addon_inner(
     let downloads_dir = paths.user_rua_dir().join("downloads");
     let tmp_dir = paths.user_rua_dir().join("tmp");
     let stamp = now();
-    let mut installed = Vec::new();
     let mut downloaded = Vec::new();
+    let mut ready = Vec::new();
 
+    // Get everything first: one site being down then changes nothing
     for emu in &manifest.retrobat.emulators {
         step(&emu.id, "finding", format!("Finding the newest {}", emu.name));
         let dl = resolve(emu)?;
 
         step(&emu.id, "downloading", format!("{} {} ({})", emu.name, dl.version, dl.file_name));
-        let (file, sha256) = download(&dl, &downloads_dir, progress)?;
+        let (file, sha256) = download_until(&dl, &downloads_dir, progress, cancelled)?;
         downloaded.push(file.clone());
 
         step(&emu.id, "unzipping", format!("Unpacking {}", dl.file_name));
         let staging = tmp_dir.join(format!("{}-{stamp}", emu.id));
         let _ = fs::remove_dir_all(&staging);
-        if let Err(e) = crate::unpack::unpack(&file, &staging) {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(e);
-        }
+        crate::unpack::unpack(&file, &staging, cancelled)?;
         let Some(root) = program_root(&staging, &emu.executable) else {
             let _ = fs::remove_dir_all(&staging);
             return Err(InstallError::NoProgram { emulator: emu.name.clone(), exe: emu.executable.clone() });
         };
+        let version = InstalledEmulator { id: emu.id.clone(), version: dl.version, file_name: dl.file_name, sha256 };
+        ready.push((emu, root, version));
+    }
 
+    // The downloads can take long enough to start a game
+    let open = crate::running::status(paths, Some(manifest)).emulators;
+    if !open.is_empty() {
+        return Err(InstallError::Running(open.join(", ")));
+    }
+    if cancelled() {
+        return Err(InstallError::Cancelled);
+    }
+
+    let mut installed: Vec<InstalledEmulator> = Vec::new();
+    let mut failed = None;
+    for (emu, root, version) in ready {
         step(&emu.id, "installing", format!("Putting {} in {}", emu.name, emu.emulator_dir));
-        let target = paths.emulator_dir(emu);
-        let backup = paths.user_rua_dir().join("backups").join(&manifest.id).join(&emu.id);
-        let swapped = swap_in(&root, &target, &kept_entries(emu), &backup);
-        let _ = fs::remove_dir_all(&staging);
-        swapped?;
-        if let Some(data) = &emu.data_dir {
-            // The emulator only runs portable while its data folder exists
-            let d = target.join(data);
-            fs::create_dir_all(&d).map_err(io_err("couldn't create", &d))?;
-            for sub in &emu.data_subdirs {
-                let d = target.join(data).join(sub);
-                fs::create_dir_all(&d).map_err(io_err("couldn't create", &d))?;
+        match put_in_place(paths, manifest, emu, &root) {
+            Ok(()) => installed.push(version),
+            Err(e) => {
+                failed = Some(e);
+                break;
             }
         }
-
-        for f in &emu.files {
-            let path = paths.rel(&format!("{}/{}", emu.emulator_dir, f.path));
-            if !path.exists() {
-                write_atomic(&path, &f.text)?;
+    }
+    if let Some(e) = failed {
+        if !installed.is_empty() {
+            // Some are in: record them, so they can be updated and uninstalled
+            let old = before.addons.iter().find(|a| a.manifest.id == manifest.id);
+            for emu in old.into_iter().flat_map(|a| &a.emulators) {
+                if !installed.iter().any(|i| i.id == emu.id) {
+                    installed.push(emu.clone());
+                }
             }
+            let _ = finish(paths, manifest, installed, stamp);
         }
-
-        installed.push(InstalledEmulator {
-            id: emu.id.clone(),
-            version: dl.version,
-            file_name: dl.file_name,
-            sha256,
-        });
+        return Err(e);
     }
 
     if manifest.retrobat.builtin_system {
@@ -764,26 +943,118 @@ fn install_addon_inner(
         let what = if systems.len() == 1 { format!("the {} system", systems[0].system_id) } else { format!("{} systems", systems.len()) };
         step("", "system", format!("Adding {what} to EmulationStation"));
     }
+    let record = finish(paths, manifest, installed, stamp)?;
+    for f in downloaded {
+        let _ = fs::remove_file(f);
+    }
+    Ok(record)
+}
+
+/// Swaps one unzipped emulator in, with its data folder and RUA's files.
+fn put_in_place(paths: &RetroBatPaths, manifest: &AddonManifest, emu: &EmulatorSpec, root: &Path) -> Result<(), InstallError> {
+    let target = paths.emulator_dir(emu);
+    swap_in(root, &target, &kept_entries(emu), &backup_dir(paths, manifest, emu))?;
+    if let Some(data) = &emu.data_dir {
+        // The emulator only runs portable while its data folder exists
+        let d = target.join(data);
+        fs::create_dir_all(&d).map_err(io_err("couldn't create", &d))?;
+        for sub in &emu.data_subdirs {
+            let d = target.join(data).join(sub);
+            fs::create_dir_all(&d).map_err(io_err("couldn't create", &d))?;
+        }
+    }
+    write_emulator_files(paths, emu)
+}
+
+/// The add-on's own small files that aren't there yet.
+fn write_emulator_files(paths: &RetroBatPaths, emu: &EmulatorSpec) -> Result<(), InstallError> {
+    for f in &emu.files {
+        let path = paths.rel(&format!("{}/{}", emu.emulator_dir, f.path));
+        if !path.exists() {
+            write_atomic(&path, &f.text)?;
+        }
+    }
+    Ok(())
+}
+
+/// What comes after the emulators: the ROM and bios folders, keys and
+/// firmware, RUA's record and the system files.
+fn finish(
+    paths: &RetroBatPaths,
+    manifest: &AddonManifest,
+    installed: Vec<InstalledEmulator>,
+    stamp: u64,
+) -> Result<InstalledAddon, InstallError> {
+    let systems = paths.addon_systems(manifest);
     for dir in systems.iter().map(|s| paths.roms_dir(&s.system_id)).chain(
         manifest.retrobat.emulators.iter().flat_map(|e| &e.bios_files).map(|b| paths.rel(&b.from)),
     ) {
         fs::create_dir_all(&dir).map_err(io_err("couldn't create", &dir))?;
     }
-    let roms = paths.roms_dir(system);
+    let roms = paths.roms_dir(&manifest.retrobat.system_id);
     crate::apps::add_entries(paths, manifest).map_err(io_err("couldn't write in", &roms))?;
     // RetroBat starts these emulators, not RUA: they get the keys and
     // firmware now (and again with sync_bios_files)
     sync_addon_bios(paths, manifest)?;
     let record = InstalledAddon { manifest: manifest.clone(), installed_at: stamp, emulators: installed };
-    let mut state = read_installed(paths);
+    let mut state = load_installed(paths)?;
     state.addons.retain(|a| a.manifest.id != manifest.id);
     state.addons.push(record.clone());
     write_system_files(paths, &state)?;
-
-    for f in downloaded {
-        let _ = fs::remove_file(f);
-    }
     Ok(record)
+}
+
+/// An add-on's RetroBat side without what only names a version or where to
+/// download it: when this differs, the installed copy has older settings.
+fn setup_of(manifest: &AddonManifest) -> serde_json::Value {
+    let mut rb = manifest.retrobat.clone();
+    for e in &mut rb.emulators {
+        e.version = String::new();
+        e.source.url = None;
+        e.source.sha256 = None;
+    }
+    serde_json::to_value(rb).unwrap_or_default()
+}
+
+/// Whether the catalog's `manifest` can be applied to the emulators that are
+/// there: the same ones, in the same folders.
+fn same_programs(record: &InstalledAddon, manifest: &AddonManifest) -> bool {
+    let old = &record.manifest.retrobat.emulators;
+    old.len() == manifest.retrobat.emulators.len()
+        && manifest.retrobat.emulators.iter().all(|e| {
+            record.emulators.iter().any(|i| i.id == e.id)
+                && old.iter().any(|o| {
+                    (&o.id, &o.emulator_dir, &o.executable, &o.data_dir) == (&e.id, &e.emulator_dir, &e.executable, &e.data_dir)
+                        && (&o.source.repo, &o.source.host, &o.source.asset) == (&e.source.repo, &e.source.host, &e.source.asset)
+                })
+        })
+}
+
+/// Applies the catalog's newer settings to an installed add-on, without
+/// downloading its emulators again.
+pub fn refresh_addon(paths: &RetroBatPaths, manifest: &AddonManifest) -> Result<InstalledAddon, InstallError> {
+    manifest.validate().map_err(|e| InstallError::Invalid(e.to_string()))?;
+    let state = load_installed(paths)?;
+    let record = state
+        .addons
+        .iter()
+        .find(|a| a.manifest.id == manifest.id)
+        .ok_or_else(|| InstallError::NotInstalled(manifest.id.clone()))?;
+    if !same_programs(record, manifest) {
+        return Err(InstallError::Invalid(format!("{} has to be installed again for this update", manifest.name)));
+    }
+    let open = crate::running::status(paths, Some(manifest)).emulators;
+    if !open.is_empty() {
+        return Err(InstallError::Running(open.join(", ")));
+    }
+    recover(paths, manifest)?;
+    for emu in &manifest.retrobat.emulators {
+        if !paths.emulator_dir(emu).is_dir() {
+            return Err(InstallError::Invalid(format!("{} is missing: use Reinstall", emu.emulator_dir)));
+        }
+        write_emulator_files(paths, emu)?;
+    }
+    finish(paths, manifest, record.emulators.clone(), record.installed_at)
 }
 
 // ---- keys and firmware ----
@@ -823,6 +1094,9 @@ pub struct UpdateCheck {
     /// An emulator has a newer release than the installed one, or an
     /// emulator the add-on now brings isn't installed.
     pub update_available: bool,
+    /// The catalog has newer settings for it and no emulator has a newer
+    /// release: [`refresh_addon`] does it, without a download.
+    pub settings_only: bool,
     pub emulators: Vec<EmulatorUpdate>,
 }
 
@@ -846,13 +1120,20 @@ pub fn check_updates(paths: &RetroBatPaths, manifest: &AddonManifest) -> UpdateC
             EmulatorUpdate { id: emu.id.clone(), installed, latest, error }
         })
         .collect();
-    let update_available = record.is_some()
+    let newer = record.is_some()
         && emulators.iter().any(|e| match (&e.installed, &e.latest) {
             (Some(have), Some(new)) => have != new,
             (None, _) => true,
             _ => false,
         });
-    UpdateCheck { addon_id: manifest.id.clone(), installed: record.is_some(), update_available, emulators }
+    let changed = record.is_some_and(|r| setup_of(&r.manifest) != setup_of(manifest));
+    UpdateCheck {
+        addon_id: manifest.id.clone(),
+        installed: record.is_some(),
+        update_available: newer || changed,
+        settings_only: changed && !newer && record.is_some_and(|r| same_programs(r, manifest)),
+        emulators,
+    }
 }
 
 // ---- uninstall ----
@@ -863,7 +1144,7 @@ pub fn check_updates(paths: &RetroBatPaths, manifest: &AddonManifest) -> UpdateC
 /// folder are the player's and stay. Checks first that no emulator is
 /// running, so it doesn't stop halfway.
 pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool) -> Result<(), InstallError> {
-    let mut state = read_installed(paths);
+    let mut state = load_installed(paths)?;
     let Some(record) = state.addons.iter().find(|a| a.manifest.id == addon_id).cloned() else {
         return Err(InstallError::NotInstalled(addon_id.to_string()));
     };
@@ -874,6 +1155,8 @@ pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool)
     if !open.is_empty() {
         return Err(InstallError::Running(open.join(", ")));
     }
+    // The backups go below: not while one holds the player's data
+    recover(paths, manifest)?;
     // A folder whose files are open can't be renamed on Windows
     for emu in &manifest.retrobat.emulators {
         let target = paths.emulator_dir(emu);
@@ -1229,5 +1512,99 @@ mod tests {
         assert!(paths.builtin_system_names().contains(&"ps5".to_string()));
         assert!(paths.rel("roms/switch2").join("game.xci").exists(), "games stay");
         fs::remove_dir_all(&paths.root).ok();
+    }
+
+    fn add_on(json: &str) -> AddonManifest {
+        serde_json::from_str(json).unwrap()
+    }
+
+    fn ps5() -> AddonManifest {
+        add_on(include_str!("../../manifests/ps5.manifest.json"))
+    }
+
+    fn installed_as(m: &AddonManifest) -> InstalledAddon {
+        let emulators = m.retrobat.emulators.iter().map(|e| InstalledEmulator {
+            id: e.id.clone(), version: "v1".into(), file_name: "e.zip".into(), sha256: "a".repeat(64),
+        }).collect();
+        InstalledAddon { manifest: m.clone(), installed_at: 1, emulators }
+    }
+
+    #[test]
+    fn an_update_cut_off_anywhere_loses_no_saves() {
+        // Cut off with the save still in the backup, then with it moved on
+        for moved in [false, true] {
+            let paths = RetroBatPaths::new(temp(&format!("cutoff-{moved}")));
+            let m = ps5();
+            let emu = &m.retrobat.emulators[0];
+            let backup = backup_dir(&paths, &m, emu);
+            let new = paths.user_rua_dir().join("tmp").join("kytyps5-100");
+            fs::create_dir_all(&new).unwrap();
+            fs::create_dir_all(&backup).unwrap();
+            fs::write(new.join(&emu.executable), "v2").unwrap();
+            fs::write(backup.join(&emu.executable), "v1").unwrap();
+            let holder = if moved { &new } else { &backup };
+            fs::create_dir_all(holder.join("_SaveData")).unwrap();
+            fs::write(holder.join("_SaveData").join("s"), "my save").unwrap();
+
+            clean_staging(&paths, &m);
+            assert!(new.exists(), "not cleaned while it may hold the save");
+            recover(&paths, &m).unwrap();
+            clean_staging(&paths, &m);
+            let target = paths.emulator_dir(emu);
+            assert_eq!(fs::read_to_string(target.join("_SaveData").join("s")).unwrap(), "my save");
+            assert_eq!(fs::read_to_string(target.join(&emu.executable)).unwrap(), "v1");
+            assert!(!new.exists() && !backup.exists());
+            fs::remove_dir_all(&paths.root).ok();
+        }
+    }
+
+    #[test]
+    fn a_damaged_record_is_never_taken_for_an_empty_one() {
+        let paths = RetroBatPaths::new(temp("damaged"));
+        fs::create_dir_all(paths.es_dir()).unwrap();
+        assert!(load_installed(&paths).unwrap().addons.is_empty(), "no record yet");
+        write_system_files(&paths, &InstalledState { addons: vec![installed_as(&ps5())] }).unwrap();
+        fs::write(installed_state_path(&paths), "{ \"addons\": [").unwrap();
+        assert_eq!(load_installed(&paths).unwrap().addons.len(), 1, "from the copy");
+        fs::write(installed_copy_path(&paths), "").unwrap();
+        assert!(matches!(load_installed(&paths), Err(InstallError::Record { .. })));
+        assert!(matches!(uninstall_addon(&paths, "ps5", false), Err(InstallError::Record { .. })));
+        assert!(paths.system_cfg("ps5").is_file());
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn newer_settings_are_applied_without_a_download() {
+        let paths = RetroBatPaths::new(temp("refresh"));
+        fs::create_dir_all(paths.es_dir()).unwrap();
+        let old = ps5();
+        fs::create_dir_all(paths.emulator_dir(&old.retrobat.emulators[0])).unwrap();
+        write_system_files(&paths, &InstalledState { addons: vec![installed_as(&old)] }).unwrap();
+        let mut new = old.clone();
+        new.retrobat.emulators[0].version = "other".into();
+        assert_eq!(setup_of(&old), setup_of(&new), "a version's name isn't a setting");
+        new.retrobat.emulators[0].args.push("--new-option".into());
+        assert_ne!(setup_of(&old), setup_of(&new));
+        let done = refresh_addon(&paths, &new).unwrap();
+        assert_eq!(done.emulators[0].version, "v1");
+        assert!(fs::read_to_string(paths.launch_table("ps5")).unwrap().contains("--new-option"));
+        // Another program in its place needs a real install
+        new.retrobat.emulators[0].source.repo = Some("o/other".into());
+        assert!(refresh_addon(&paths, &new).is_err());
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn stops_when_cancelled_or_out_of_space() {
+        let d = temp("stop");
+        let zip = d.join("a.zip");
+        make_zip(&zip, &[("emu.exe", "x")]);
+        assert!(matches!(unzip_until(&zip, &d.join("out"), &|| true), Err(InstallError::Cancelled)));
+        assert!(!d.join("out").join("emu.exe").exists());
+        assert!(check_space(1 << 30, Some(2 << 30)).is_ok() && check_space(1 << 30, None).is_ok());
+        assert!(matches!(check_space(1 << 30, Some(1 << 30)), Err(InstallError::NoSpace { .. })));
+        #[cfg(windows)]
+        assert!(free_space(&d).is_some_and(|n| n > 0));
+        fs::remove_dir_all(&d).ok();
     }
 }

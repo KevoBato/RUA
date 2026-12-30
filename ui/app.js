@@ -85,6 +85,12 @@ const state = {
   updates: new Map(),
   // The add-on whose Uninstall is being confirmed
   confirmUninstall: null,
+  // Its "Also delete saves" tick, kept when the page is redrawn
+  deleteData: false,
+  // Why RUA's record of what's installed can't be read
+  recordError: null,
+  // ES's "switch confirm and cancel buttons", for the pad
+  padSwapped: false,
   // Where the catalog came from: { sequence, source, error }
   catalogInfo: null,
   version: "",
@@ -112,6 +118,9 @@ const CENTER = {
   retrobat: { systemId: "control-center", romExtensions: [], emulators: [] },
 };
 const catalogItems = () => [...state.manifests, CENTER];
+// An installed add-on that has left the catalog still has its page, to uninstall it
+const inCatalog = (id) => state.manifests.some((x) => x.id === id);
+const findAddon = (id) => state.manifests.find((x) => x.id === id) || state.installed.get(id)?.manifest;
 
 // ---- the catalog and RUA's own updates ----
 
@@ -188,7 +197,7 @@ const builtin = (m) => !!m.retrobat.builtinSystem;
 const isApp = (m) => m.retrobat.emulators.some((e) => e.app);
 
 async function checkUpdates(m, { force = false } = {}) {
-  if (!state.retrobatOk || !state.installed.has(m.id)) return;
+  if (!state.retrobatOk || !state.installed.has(m.id) || !inCatalog(m.id)) return;
   if (!force && state.updates.has(m.id)) return;
   state.updates.set(m.id, "checking");
   try {
@@ -236,18 +245,30 @@ async function syncBios(m, button, refresh) {
 async function loadInstalled() {
   state.installed = new Map();
   state.centerOn = false;
+  state.recordError = null;
   if (!state.retrobatOk) return;
+  state.padSwapped = await call("pad_buttons_swapped", { retrobatRoot: state.retrobatRoot }).catch(() => false);
   state.centerOn = await call("control_center_on", { retrobatRoot: state.retrobatRoot }).catch(() => false);
   try {
     const s = await call("installed_addons", { retrobatRoot: state.retrobatRoot });
     for (const a of s.addons) state.installed.set(a.manifest.id, a);
-  } catch { /* nothing installed */ }
+  } catch (e) {
+    state.recordError = errorText(e);
+  }
+}
+
+function recordPanel() {
+  return state.recordError && el("div", { class: "panel job failed" },
+    el("h3", {}, "RUA can't tell what's installed"),
+    el("p", { class: "bad" }, state.recordError),
+    el("p", { class: "note" }, "Your add-ons and games still run. To start over, delete that file and install your add-ons again: their saves and settings stay."));
 }
 
 window.__TAURI__?.event?.listen("rua-install", ({ payload: p }) => {
   if (!state.job) return;
   if (p.kind === "step") {
     state.job.step = p.detail;
+    state.job.phase = p.step;
     if (p.step !== "downloading") state.job.bytes = null;
   } else if (p.kind === "bytes") {
     state.job.bytes = p;
@@ -257,20 +278,26 @@ window.__TAURI__?.event?.listen("rua-install", ({ payload: p }) => {
 
 async function startInstall(m) {
   if (state.job && !state.job.done) return;
+  // Only its settings are newer: no need to download the emulators again
+  const settingsOnly = !!state.updates.get(m.id)?.settingsOnly;
   state.confirmUninstall = null;
   state.job = { id: m.id, name: m.name, kind: "install", step: "Starting…", bytes: null, error: null, done: false };
   render();
   try {
-    await call("install_addon", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) });
+    await call(settingsOnly ? "refresh_addon" : "install_addon", { retrobatRoot: state.retrobatRoot, manifestJson: JSON.stringify(m) });
     state.job.done = true;
     const refreshed = !builtin(m) && await call("refresh_emulation_station", { retrobatRoot: state.retrobatRoot }).catch(() => false);
-    state.job.step = builtin(m)
+    state.job.step = settingsOnly ? `${m.name} has its newest settings.`
+      : builtin(m)
       ? `${m.name} is installed. RetroBat's ${m.retrobat.systemId} system can run games with ${m.retrobat.emulators.map((e) => e.name).join(" and ")} now.`
       : refreshed ? `${m.name} is installed, and RetroBat is showing ${theSystems(m)} now.`
       : `${m.name} is installed. Start RetroBat to see ${theSystems(m)}.`;
   } catch (e) {
     state.job.done = true;
-    state.job.error = errorText(e);
+    if (errorText(e) === "cancelled") {
+      state.job.cancelled = true;
+      state.job.step = "Nothing was changed.";
+    } else state.job.error = errorText(e);
   }
   state.updates.delete(m.id);
   await loadInstalled();
@@ -284,7 +311,14 @@ const mb = (n) => `${(n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0)} MB`;
 let jobEl = null;
 function jobPanel(m) {
   if (!state.job || state.job.id !== m.id) return null;
-  jobEl = el("div", { class: "panel job" });
+  // The button stays the same one while the progress is redrawn, or a click
+  // on it could be lost
+  const cancel = el("button", { class: "btn", type: "button", on: { click: () => {
+    state.job.cancelling = true;
+    drawJob();
+    call("cancel_install").catch(() => {});
+  } } }, "Cancel");
+  jobEl = el("div", { class: "panel job" }, el("div"), cancel);
   drawJob();
   return jobEl;
 }
@@ -295,10 +329,15 @@ function drawJob() {
   const b = j.bytes;
   const pct = b && b.total ? Math.min(100, Math.round((b.done / b.total) * 100)) : null;
   jobEl.className = "panel job" + (j.error ? " failed" : j.done ? " ok" : "");
-  jobEl.replaceChildren(...[
+  const [body, cancel] = jobEl.children;
+  // Once the files are being put in place it finishes
+  cancel.hidden = j.done || j.kind !== "install" || !["finding", "downloading", "unzipping"].includes(j.phase);
+  cancel.disabled = !!j.cancelling;
+  cancel.textContent = j.cancelling ? "Cancelling…" : "Cancel";
+  body.replaceChildren(...[
     el("h3", {}, j.kind === "uninstall"
       ? (j.error ? "Uninstall failed" : j.done ? "Uninstalled" : `Uninstalling ${j.name}`)
-      : (j.error ? "Install failed" : j.done ? "Installed" : `Installing ${j.name}`)),
+      : (j.error ? "Install failed" : j.cancelled ? "Cancelled" : j.done ? "Installed" : `Installing ${j.name}`)),
     el("p", { class: j.error ? "bad" : "" }, j.error || j.step),
     !j.done && b && el("div", { class: "bar" }, el("span", { style: { width: `${pct ?? 0}%` } })),
     !j.done && b && el("p", { class: "note" }, b.total ? `${mb(b.done)} of ${mb(b.total)} · ${pct}%` : mb(b.done)),
@@ -562,7 +601,8 @@ function catalogPage() {
     results,
   ];
   refresh();
-  setTimeout(() => search.focus(), 0);
+  // Not with a pad: it would jump away from where the player is
+  if (!usingPad()) setTimeout(() => search.focus(), 0);
   return out;
 }
 
@@ -712,7 +752,7 @@ function centerPage() {
 }
 
 function addonPage(route) {
-  const m = state.manifests.find((x) => x.id === route.id);
+  const m = findAddon(route.id);
   if (!m) return [emptyState("box", "Add-on not found", "It may have been removed from the catalog.")];
 
   const poster = art(m);
@@ -794,14 +834,18 @@ function installButton(m, setTab) {
       icon("folder"), "Connect RetroBat");
   }
   const { busy, have, u, update, label } = installState(m);
+  const listed = inCatalog(m.id);
   const status = !have ? null
+    : !listed ? "No longer in RUA's catalog"
     : u === "checking" || !u ? "Checking for updates…"
     : u.error ? `Couldn't check for updates: ${u.error}`
+    : u.settingsOnly ? "New settings for it, without a download"
+    : update && !u.emulators.some((e) => e.latest && e.latest !== e.installed) ? "It has changed: install it again"
     : update ? `New: ${u.emulators.filter((e) => e.latest && e.latest !== e.installed).map((e) => `${e.id} ${e.latest}`).join(", ")}`
     : u.emulators.some((e) => e.error) ? "Couldn't check every emulator for updates"
     : "Up to date";
   return el("div", { class: "cta-stack" },
-    el("button", {
+    listed && el("button", {
       class: "btn primary big", type: "button", disabled: busy,
       on: { click: () => { setTab("overview"); startInstall(m); } },
     }, icon("download"), label),
@@ -809,7 +853,7 @@ function installButton(m, setTab) {
     status && el("small", { class: update ? "note good" : "note" }, status),
     have && el("button", {
       class: "btn danger", type: "button", disabled: busy,
-      on: { click: () => { state.confirmUninstall = m.id; setTab("overview"); render(); } },
+      on: { click: () => { state.confirmUninstall = m.id; state.deleteData = false; setTab("overview"); render(); } },
     }, icon("trash"), "Uninstall"),
     el("button", { class: "btn", type: "button", on: { click: () => setTab("plan") } }, icon("plan"), "What it changes"));
 }
@@ -818,7 +862,7 @@ function uninstallPanel(m) {
   if (state.confirmUninstall !== m.id || !state.installed.has(m.id)) return null;
   const names = m.retrobat.emulators.map((e) => e.name).join(" and ");
   const dataDirs = m.retrobat.emulators.filter((e) => e.dataDir).map((e) => `${e.emulatorDir}/${e.dataDir}`.replaceAll("/", "\\"));
-  const box = el("input", { type: "checkbox" });
+  const box = el("input", { type: "checkbox", checked: state.deleteData, on: { change: () => (state.deleteData = box.checked) } });
   return el("div", { class: "panel job failed" },
     el("h3", {}, `Uninstall ${m.name}?`),
     el("p", {}, isApp(m) ? `Removes ${names} and ${theSystems(m)} from RetroBat.`
@@ -834,8 +878,10 @@ function uninstallPanel(m) {
 
 function overviewTab(m) {
   return [
+    recordPanel(),
     uninstallPanel(m),
     jobPanel(m),
+    winfspPanel(m),
     el("div", { class: "panel stats" },
       el("div", {}, el("small", {}, "Version"), el("strong", {}, m.version)),
       el("div", {}, el("small", {}, "Status"), el("strong", {}, cap(m.status))),
@@ -861,10 +907,42 @@ function overviewTab(m) {
 // emulator takes files from, with the files it takes.
 // Bios panels on screen, checked again when RUA gets the focus back (after
 // the player has put files in the folder in Explorer)
+// The WinFsp panel looks again then too.
 const biosRefreshers = new Set();
 window.addEventListener("focus", () => {
   for (const refresh of [...biosRefreshers]) refresh();
 });
+
+// Open Arcade Loader needs WinFsp for games in .squashfs files: said here
+// only when this PC doesn't have it
+function winfspPanel(m) {
+  if (!m.retrobat.romExtensions.some((e) => e.toLowerCase() === ".squashfs")) return null;
+  const note = el("p", { class: "note bad", hidden: true });
+  const panel = el("div", { class: "panel", hidden: true },
+    el("h3", {}, "This PC needs WinFsp"),
+    el("p", {}, `${m.name} plays games in .squashfs files with WinFsp, a free Windows program that isn't on this PC. Games in folders work without it.`),
+    note,
+    el("button", { class: "btn", type: "button", on: { click: async () => {
+      try {
+        await call("open_winfsp_page");
+      } catch (e) {
+        note.textContent = errorText(e);
+        note.hidden = false;
+      }
+    } } }, icon("download"), "Get WinFsp from winfsp.dev"));
+  let shown = false;
+  const refresh = async () => {
+    if (shown && !panel.isConnected) {
+      biosRefreshers.delete(refresh);
+      return;
+    }
+    panel.hidden = !(await call("needs_winfsp", { manifestJson: JSON.stringify(m) }).catch(() => false));
+    shown = true;
+  };
+  biosRefreshers.add(refresh);
+  refresh();
+  return panel;
+}
 
 function biosPanel(m) {
   const folders = new Map();
@@ -943,10 +1021,12 @@ function biosStatusView(m, s, installed, args, refresh) {
     "The emulators don't have your newest files yet: copy them.");
   const buttons = el("div", { class: "row" },
     s.folders.map((f) => el("button", { class: "btn", type: "button", on: { click: async (ev) => {
+      // currentTarget is gone after the await
+      const button = ev.currentTarget;
       try {
         await call("open_bios_folder", { ...args, folder: f });
       } catch (e) {
-        ev.currentTarget.textContent = errorText(e);
+        button.textContent = errorText(e);
       }
     } } }, icon("folder"), `Open ${f.replaceAll("/", "\\")}`)),
     installed && el("button", { class: `btn${builtin(m) && s.pending > 0 ? " primary" : ""}`, type: "button",
@@ -1004,7 +1084,7 @@ function planTab(m) {
         el("h3", {}, "Files"),
         el("ul", { class: "plan-list" }, p.filesToWrite.map((f) =>
           el("li", {}, el("span", { class: "mono" }, f.path), el("small", {}, f.purpose)))),
-        p.backupRequired && el("p", {}, "An existing copy is backed up first, so you can roll back."),
+        p.backupRequired && el("p", {}, "The copy you have now is kept in user\\rua\\backups until the next update."),
         p.warnings.length > 0 && el("ul", { class: "warn-list" }, p.warnings.map((w) => el("li", {}, icon("alert"), el("span", {}, w)))),
       ].filter(Boolean));
     })
@@ -1030,6 +1110,7 @@ function sidecarTab(m) {
 
 function libraryPage() {
   const head = [el("h1", { class: "page-title" }, "Library"), el("p", { class: "page-sub" }, "Add-ons installed with RUA.")];
+  if (state.recordError) return [...head, recordPanel()];
   if (state.installed.size === 0) {
     return [...head, emptyState("library", "Nothing installed yet",
       state.retrobatOk ? "Install an add-on from the catalog and it shows up here." : "Connect your RetroBat in Settings first.",
@@ -1046,6 +1127,7 @@ function libraryPage() {
 
 function updatesPage() {
   const head = [el("h1", { class: "page-title" }, "Updates"), el("p", { class: "page-sub" }, "New versions of the add-ons you installed.")];
+  if (state.recordError) return [...head, recordPanel()];
   if (state.installed.size === 0) return [...head, emptyState("download", "Nothing to update", "Nothing installed with RUA yet.")];
   const addons = [...state.installed.values()].map((a) => state.manifests.find((m) => m.id === a.manifest.id) || a.manifest);
   addons.forEach((m) => checkUpdates(m));
@@ -1053,7 +1135,9 @@ function updatesPage() {
     el("button", { class: "btn", type: "button", on: { click: () => addons.forEach((m) => checkUpdates(m, { force: true })) } }, icon("download"), "Check again"),
     el("div", { class: "lib-list", style: { marginTop: "14px" } }, addons.map((m) => {
       const u = state.updates.get(m.id);
-      const line = u === "checking" || !u ? "Checking…" : u.error ? `Couldn't check: ${u.error}`
+      const line = !inCatalog(m.id) ? "No longer in RUA's catalog"
+        : u?.settingsOnly ? "New settings, without a download"
+        : u === "checking" || !u ? "Checking…" : u.error ? `Couldn't check: ${u.error}`
         : u.emulators.map((e) => e.error ? `${e.id}: couldn't check`
           : e.latest && e.latest !== e.installed ? `${e.id} ${e.installed || "not installed"} → ${e.latest}` : `${e.id} ${e.installed} (newest)`).join(" · ");
       return el("button", { class: "panel lib-item", type: "button", on: { click: () => go({ page: "addon", id: m.id, tab: "overview" }) } },
@@ -1127,7 +1211,7 @@ function aboutPanel() {
   const catalogLine = !c ? "Loading the catalog…"
     : `Catalog ${c.sequence ?? "?"} (${{ online: "just fetched", saved: "fetched earlier", "built-in": "built into RUA" }[c.source] || c.source})`
       + (c.error ? `. Couldn't get the online one: ${c.error}` : "");
-  return el("div", { class: "panel", style: { maxWidth: "720px" } },
+  return el("div", { class: "panel", id: "about", style: { maxWidth: "720px" } },
     el("h3", {}, `RUA ${state.version}`),
     el("p", {}, updateLine),
     el("p", { class: "note" }, catalogLine),
@@ -1159,8 +1243,18 @@ function drawNav() {
 }
 
 function render() {
-  drawNav();
   const r = state.route;
+  const key = r.page === "addon" ? `addon:${r.id}` : r.page;
+  const focused = rememberFocus();
+  drawNav();
+  // Settings redraws only what changes by itself, so a folder being typed and
+  // the answer about it stay
+  const about = document.getElementById("about");
+  if (key === "settings" && lastPageKey === key && about) {
+    about.replaceWith(aboutPanel());
+    restoreFocus(focused, true);
+    return;
+  }
   const page = {
     home: homePage,
     catalog: catalogPage,
@@ -1173,7 +1267,7 @@ function render() {
   mainEl.replaceChildren(...page().flat(Infinity).filter(Boolean));
   paintBackdrop(r);
   // fade a page in when it's a new page, not on every redraw of the same one
-  const key = r.page === "addon" ? `addon:${r.id}` : r.page;
+  restoreFocus(focused, key === lastPageKey);
   if (key !== lastPageKey) {
     lastPageKey = key;
     mainEl.classList.remove("enter");
@@ -1187,13 +1281,184 @@ let lastPageKey = null;
 // The window's glows: orange, violet and teal, or an add-on's own colours on
 // its page.
 function paintBackdrop(r) {
-  const m = r.page === "addon" ? state.manifests.find((x) => x.id === r.id) : null;
-  const tint = m && SYSTEM_ART[m.retrobat.systemId]?.tint;
+  const m = r.page === "addon" ? findAddon(r.id) : r.page === "center" ? CENTER : null;
+  const tint = m && SYSTEM_ART[artId(m)]?.tint;
   const root = document.documentElement.style;
   root.setProperty("--glow-a", tint ? tint[0] : "#ff8a2b");
   root.setProperty("--glow-b", tint ? tint[1] : "#7c3aed");
   root.setProperty("--glow-c", tint ? tint[0] : "#14b8a6");
 }
+
+// ---------------------------------------------------------------- controller
+// RUA can be opened from EmulationStation, so a pad works it too: d-pad or left
+// stick to move, A to choose, B to go back, LB and RB for the pages, the right
+// stick to scroll, Select + Start to close RUA. Only while RUA has the focus.
+
+const usingPad = () => document.body.classList.contains("pad");
+const sideEl = document.querySelector(".side");
+
+function focusables(root = document) {
+  return [...root.querySelectorAll("button:not([disabled]), input:not([disabled])")]
+    .filter((n) => n.getClientRects().length > 0);
+}
+
+const focusName = (n) => `${n.tagName}|${n.title || n.placeholder || n.closest("label")?.textContent || n.textContent}`;
+
+// A redraw replaces the buttons: the focus goes to the same one, or for a pad
+// to the one in its place
+function rememberFocus() {
+  const n = document.activeElement;
+  if (!n || n === document.body || !n.matches("button, input")) return null;
+  const root = mainEl.contains(n) ? mainEl : sideEl;
+  return { root, name: focusName(n), at: focusables(root).indexOf(n), rect: n.getBoundingClientRect() };
+}
+
+function restoreFocus(was, samePage) {
+  if (was && (samePage || was.root === sideEl)) {
+    if (document.activeElement !== document.body) return;
+    const list = focusables(was.root);
+    const same = list.filter((n) => focusName(n) === was.name);
+    const next = same.find((n) => list.indexOf(n) === was.at) || same[0]
+      || (usingPad() && list[Math.min(Math.max(was.at, 0), list.length - 1)]);
+    next?.focus({ preventScroll: true });
+  } else if (usingPad()) {
+    firstChoice()?.focus({ preventScroll: true });
+  }
+}
+
+const firstChoice = () => focusables(mainEl).find((n) => n.matches(".btn.primary, .poster, .lib-item")) || focusables(mainEl)[0] || focusables(sideEl)[0];
+
+function padMove(dir) {
+  const from = document.activeElement;
+  if (!from || from === document.body) {
+    firstChoice()?.focus();
+    return;
+  }
+  const r = from.getBoundingClientRect();
+  const flat = dir === "left" || dir === "right";
+  const inSide = sideEl.contains(from);
+  const pick = (root, onScreen) => {
+    let best = null;
+    for (const n of focusables(root)) {
+      if (n === from) continue;
+      const c = n.getBoundingClientRect();
+      if (onScreen && (c.bottom < 0 || c.top > innerHeight)) continue;
+      const ahead = { left: r.left - c.right, right: c.left - r.right, up: r.top - c.bottom, down: c.top - r.bottom }[dir];
+      if (ahead < -4) continue;
+      const aside = flat ? Math.max(0, c.top - r.bottom, r.top - c.bottom) : Math.max(0, c.left - r.right, r.left - c.right);
+      // Along a row, only what's in that row; the sidebar and page can be apart
+      if (flat && aside > 0 && !onScreen) continue;
+      const off = flat ? Math.abs(c.top + c.bottom - r.top - r.bottom) : Math.abs(c.left + c.right - r.left - r.right);
+      const score = Math.max(0, ahead) + aside * 3 + off * 0.15;
+      if (!best || score < best.score) best = { n, score };
+    }
+    return best?.n;
+  };
+  let to = pick(inSide ? sideEl : mainEl, false);
+  if (!to && dir === "left" && !inSide) to = sideEl.querySelector(".nav-item.active");
+  if (!to && dir === "right" && inSide) to = pick(mainEl, true);
+  if (to) {
+    to.focus({ preventScroll: true });
+    to.scrollIntoView({ block: "nearest", inline: "nearest" });
+  } else if (!flat && !inSide) {
+    mainEl.scrollBy(0, dir === "down" ? 200 : -200);
+  }
+}
+
+function padPage(step) {
+  const pages = [...NAV.map(([page]) => page), "settings"];
+  const current = ["addon", "center"].includes(state.route.page) ? (state.history.at(-1)?.page || "home") : state.route.page;
+  const at = Math.max(0, pages.indexOf(current));
+  state.history = [];
+  go({ page: pages[(at + step + pages.length) % pages.length] }, { remember: false });
+}
+
+function padPress(what) {
+  const box = document.querySelector("dialog[open]");
+  if (box) {
+    if (what === "left" || what === "right") box.dispatchEvent(new KeyboardEvent("keydown", { key: what === "left" ? "ArrowLeft" : "ArrowRight" }));
+    else if (what === "ok" || what === "back") box.click();
+  } else if (what === "ok") {
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.click();
+    else firstChoice()?.focus();
+  } else if (what === "back") {
+    if (state.confirmUninstall) {
+      state.confirmUninstall = null;
+      render();
+    } else if (["addon", "center"].includes(state.route.page)) back();
+    else if (state.route.page !== "home") go({ page: "home" }, { remember: false });
+  } else if (what === "prev" || what === "next") padPage(what === "next" ? 1 : -1);
+  else padMove(what);
+}
+
+const pad = { running: false, held: null, repeatAt: 0, quitting: false, last: 0 };
+
+function readPads() {
+  const now = { buttons: new Set(), scroll: 0, connected: false };
+  for (const g of navigator.getGamepads()) {
+    if (!g || g.mapping !== "standard") continue;
+    now.connected = true;
+    const down = (i) => g.buttons[i]?.pressed;
+    const [x = 0, y = 0, , ry = 0] = g.axes;
+    const [ok, no] = state.padSwapped ? [1, 0] : [0, 1];
+    const wide = Math.abs(x) > Math.abs(y);
+    for (const [name, on] of [
+      ["ok", down(ok)], ["back", down(no)], ["prev", down(4)], ["next", down(5)], ["select", down(8)], ["start", down(9)],
+      ["up", down(12) || (!wide && y < -0.6)], ["down", down(13) || (!wide && y > 0.6)],
+      ["left", down(14) || (wide && x < -0.6)], ["right", down(15) || (wide && x > 0.6)],
+    ]) if (on) now.buttons.add(name);
+    if (Math.abs(ry) > 0.2) now.scroll = ry;
+  }
+  return now;
+}
+
+const busyNow = () => (state.job && !state.job.done) || (state.appJob && !state.appJob.error);
+
+function padFrame(time) {
+  const now = readPads();
+  if (!now.connected) {
+    pad.running = false;
+    return;
+  }
+  requestAnimationFrame(padFrame);
+  const elapsed = Math.min(50, time - pad.last);
+  pad.last = time;
+  // What's held when RUA gets the focus was meant for something else
+  if (!document.hasFocus() || !pad.held) {
+    pad.held = document.hasFocus() ? now.buttons : null;
+    pad.quitting = false;
+    return;
+  }
+  if (now.buttons.size || now.scroll) document.body.classList.add("pad");
+  if (now.buttons.has("select") && now.buttons.has("start")) pad.quitting = true;
+  else if (pad.quitting && !now.buttons.has("select") && !now.buttons.has("start")) {
+    // On release, so EmulationStation doesn't get the buttons too
+    pad.quitting = false;
+    if (!busyNow()) call("quit_app").catch(() => {});
+  }
+  if (now.scroll) mainEl.scrollBy(0, now.scroll * elapsed * 1.2);
+  for (const b of now.buttons) {
+    if (b === "select" || b === "start") continue;
+    const fresh = !pad.held.has(b);
+    const repeats = ["up", "down", "left", "right"].includes(b);
+    if (fresh || (repeats && time >= pad.repeatAt)) {
+      pad.repeatAt = time + (fresh ? 400 : 110);
+      padPress(b);
+    }
+  }
+  pad.held = now.buttons;
+}
+
+function startPad() {
+  if (pad.running) return;
+  pad.running = true;
+  pad.held = null;
+  requestAnimationFrame(padFrame);
+}
+window.addEventListener("gamepadconnected", startPad);
+window.addEventListener("mousemove", (e) => {
+  if (e.movementX || e.movementY) document.body.classList.remove("pad");
+});
 
 // Sidebar footer buttons get their icons once
 for (const b of document.querySelectorAll("[data-icon]")) b.prepend(icon(b.dataset.icon));
