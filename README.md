@@ -455,7 +455,7 @@ To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
   `nuvio.png`: from Nuvio Desktop (GPL-3.0). Both keep their own colours
   (`color: true`).
 - `src-tauri/art/medias.svg`, `medias-w.svg` (for the Carbon theme, not RUA): drawn
-  for RUA.
+  for RUA, with lettering from the Cabin font (SIL Open Font License).
 
 The logos are trademarks of Nintendo and Sony and are only used to name the
 systems. RUA isn't made or endorsed by either.
