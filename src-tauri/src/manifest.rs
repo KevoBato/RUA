@@ -58,6 +58,11 @@ pub struct SourceSpec {
     /// (`host`), for emulators that publish there. These sites list no
     /// checksum, so RUA only takes files served over HTTPS from `host` or
     /// `downloadHosts`, and records the SHA-256 of what it got.
+    /// `github-tag`: for a project that puts its versions on GitHub but its
+    /// Windows files on its own server. The newest release of `repo` gives the
+    /// version; `url`, with `{tag}` in it, is the project's own list of that
+    /// version's files and their SHA-256. The file must match `asset` and come
+    /// over HTTPS from one of `downloadHosts`.
     /// `direct-release` / `local-archive`: a fixed `url` and `sha256`.
     #[serde(rename = "type")]
     pub source_type: String,
@@ -164,10 +169,23 @@ pub struct EmulatorSpec {
     /// exit hotkey, for an emulator that has no such shortcut of its own.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub exit_hotkey: bool,
+    /// It's an app rather than an emulator (see `apps.rs`): it has no games,
+    /// so its command line has no `{rom}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<AppSpec>,
     /// Small text files RUA puts in the emulator's folder when they aren't
     /// there, such as settings the options above point to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<TextFile>,
+}
+
+/// How RUA runs an app.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSpec {
+    /// RUA makes its window full screen. Not for an app that does it itself.
+    #[serde(default)]
+    pub fullscreen: bool,
 }
 
 /// A text file of an emulator's (see [`EmulatorSpec::files`]).
@@ -180,7 +198,7 @@ pub struct TextFile {
 }
 
 /// What [`TextFile`]s can be: settings and notes, nothing Windows runs.
-const TEXT_FILE_TYPES: [&str; 4] = [".txt", ".yaml", ".json", ".ini"];
+const TEXT_FILE_TYPES: [&str; 5] = [".txt", ".yaml", ".json", ".ini", ".properties"];
 
 /// The controller setups RUA knows (see `controls.rs`).
 pub const CONTROLLER_STYLES: [&str; 1] = ["eden"];
@@ -260,6 +278,9 @@ impl BiosFiles {
 fn default_args() -> Vec<String> {
     vec![ROM_ARG.to_string()]
 }
+
+/// Where the version goes in a `github-tag` source's `url`.
+pub const TAG_ARG: &str = "{tag}";
 
 /// Where the game's path goes in [`EmulatorSpec::args`].
 pub const ROM_ARG: &str = "{rom}";
@@ -360,6 +381,12 @@ impl AddonManifest {
                 return Err(bad("retrobat.romExtensions", ext));
             }
         }
+        // An app's system holds that one app
+        if rb.emulators.iter().any(|e| e.app.is_some())
+            && (rb.emulators.len() != 1 || rb.builtin_system || !rb.more_systems.is_empty() || rb.rom_extensions != [crate::apps::APP_EXT])
+        {
+            return Err(bad("retrobat.emulators.app", &rb.system_id));
+        }
         for hint in &rb.bios_hints {
             if !is_safe_rel_path(hint.trim_end_matches('/')) {
                 return Err(bad("retrobat.biosHints", hint));
@@ -398,7 +425,7 @@ impl EmulatorSpec {
         }
         if self.args.len() > 32
             || self.args.iter().any(|a| a.is_empty() || a.len() > 256 || has_control(a) || a.contains('"'))
-            || self.args.iter().filter(|a| a.contains(ROM_ARG)).count() != 1
+            || self.args.iter().filter(|a| a.contains(ROM_ARG)).count() != usize::from(self.app.is_none())
         {
             return Err(bad("emulators.args", &self.args.join(" ")));
         }
@@ -406,6 +433,10 @@ impl EmulatorSpec {
             if !is_safe_rel_path(data) {
                 return Err(bad("emulators.dataDir", data));
             }
+        }
+        // Without a data folder an app would use the Windows user's own
+        if self.app.is_some() && (self.data_dir.is_none() || !self.settings.is_empty() || self.controllers.is_some()) {
+            return Err(bad("emulators.app", &self.id));
         }
         if (!self.data_subdirs.is_empty() && self.data_dir.is_none()) || self.data_subdirs.len() > 16 {
             return Err(bad("emulators.dataSubdirs", &self.data_subdirs.join(" ")));
@@ -500,6 +531,34 @@ impl SourceSpec {
                     || !asset.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | '*'))
                 {
                     return Err(bad("source.asset", asset));
+                }
+            }
+            "github-tag" => {
+                let repo = self.repo.as_deref().unwrap_or("");
+                let ok_part = |p: &str| !p.is_empty() && p != "." && p != ".."
+                    && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+                if !matches!(repo.split_once('/'), Some((o, n)) if ok_part(o) && ok_part(n)) {
+                    return Err(bad("source.repo", repo));
+                }
+                let asset = self.asset.as_deref().unwrap_or("");
+                if asset.is_empty() || asset.len() > 200
+                    || !asset.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | '*'))
+                {
+                    return Err(bad("source.asset", asset));
+                }
+                if self.download_hosts.is_empty() || self.download_hosts.len() > 8 {
+                    return Err(bad("source.downloadHosts", ""));
+                }
+                for h in &self.download_hosts {
+                    if !is_host(h) {
+                        return Err(bad("source.downloadHosts", h));
+                    }
+                }
+                let url = self.url.as_deref().unwrap_or("");
+                if !self.download_hosts.iter().any(|h| url.starts_with(&format!("https://{h}/")))
+                    || url.len() > 2048 || !url.contains(TAG_ARG) || url.chars().any(|c| c.is_control() || c == ' ')
+                {
+                    return Err(bad("source.url", url));
                 }
             }
             "direct-release" | "local-archive" => {
@@ -602,6 +661,21 @@ pub(crate) fn is_safe_rel_path(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_has_no_games_and_its_own_data_folder() {
+        let nuvio = || -> AddonManifest { serde_json::from_str(include_str!("../../manifests/nuvio.manifest.json")).unwrap() };
+        nuvio().validate().unwrap();
+        let mut m = nuvio();
+        m.retrobat.emulators[0].args = vec![ROM_ARG.into()];
+        assert!(m.validate().is_err());
+        let mut m = nuvio();
+        m.retrobat.emulators[0].data_dir = None;
+        assert!(m.validate().is_err());
+        let mut m = nuvio();
+        m.retrobat.rom_extensions = vec![".exe".into()];
+        assert!(m.validate().is_err());
+    }
 
     fn sample() -> AddonManifest {
         serde_json::from_str(include_str!("../../manifests/switch2.manifest.json"))

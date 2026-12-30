@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0",
+  "id": "stremio",
+  "name": "Stremio",
+  "category": "media",
+  "subcategory": "streaming",
+  "version": "0.1.0",
+  "status": "beta",
+  "description": "Stremio in RetroBat: movies, shows and channels in one library that follows your Stremio account. It opens full screen from its own system, and what it plays comes from the Stremio add-ons you choose. Stremio is developed by Smart Code; RUA follows the versions on its official GitHub and downloads each one from Stremio's own server, as GitHub doesn't carry the Windows app.",
+  "retrobat": {
+    "systemId": "stremio",
+    "romExtensions": [
+      ".app"
+    ],
+    "requiresBios": false,
+    "biosHints": [],
+    "emulators": [
+      {
+        "id": "stremio",
+        "name": "Stremio",
+        "version": "newest",
+        "source": {
+          "type": "github-tag",
+          "repo": "Stremio/stremio-shell-ng",
+          "asset": "StremioSetup-*_x64.exe",
+          "url": "https://dl.strem.io/stremio-shell-ng/%5Bversions%5D/{tag}_x64.json",
+          "downloadHosts": [
+            "dl.strem.io"
+          ]
+        },
+        "emulatorDir": "emulators/stremio",
+        "executable": "stremio-shell-ng.exe",
+        "args": [
+          "--autoupdater-endpoint=https://127.0.0.1:9/"
+        ],
+        "dataDir": "data",
+        "app": {
+          "fullscreen": true
+        },
+        "exitHotkey": true
+      }
+    ]
+  },
+  "requirements": {
+    "os": "windows-x64",
+    "minRamGb": 4
+  },
+  "warnings": [
+    "To use a controller, turn on gamepad support once in Stremio's settings, under Interface.",
+    "Update it here in RUA: Stremio's own updater is off, as it would install a second copy in Windows.",
+    "RUA's Stremio keeps its own sign-in and settings, separate from one installed in Windows. Close that one first: only one Stremio can be open."
+  ]
+}

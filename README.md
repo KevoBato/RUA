@@ -26,12 +26,14 @@ An add-on manager for [RetroBat](https://www.retrobat.org/) on Windows: it insta
 emulators RetroBat doesn't ship, from their official releases, into the places
 RetroBat expects, and updates and uninstalls them.
 
-| Add-on | What you get | Emulators |
+| Add-on | What you get | Emulators and apps |
 | --- | --- | --- |
 | **Switch** | Fills RetroBat's own Switch system | [Eden](https://eden-emu.dev), [Ryujinx](https://ryujinx.app) |
 | **Switch 2** | A system of its own | [Eglantine](https://github.com/Eglantine-Community/Eglantine), [Lichii](https://github.com/zortos293/lichii) |
 | **PS5** | A system of its own (very early emulation) | [KytyPS5](https://github.com/KytyPS5/KytyPS5) |
 | **Open Arcade Loader** | 19 arcade systems, for Windows and Linux arcade games | [Open Arcade Loader](https://github.com/openarcadeloader/openarcadeloader) by [aderumier](https://github.com/aderumier) (Team Pixel Nostalgia) |
+| **Nuvio** | Media: a streaming app with a system of its own | [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) |
+| **Stremio** | Media: a streaming app with a system of its own | [Stremio](https://github.com/Stremio/stremio-shell-ng) |
 
 > [!NOTE]
 > RUA is a pre-release, tested in RetroBat 8.4.1 with a few real games per
@@ -74,7 +76,7 @@ then delete `emulators\rua` and that one file.
 | Path | What it is |
 | --- | --- |
 | `schemas/manifest.schema.json` | JSON Schema (draft 2020-12) for add-on manifests, `schemaVersion: "1.0"` |
-| `manifests/` | The add-on manifests: Switch, Switch 2, PS5 and Open Arcade Loader |
+| `manifests/` | The add-on manifests: Switch, Switch 2, PS5, Open Arcade Loader, Nuvio and Stremio |
 | `catalog/` | The signed catalog built from them (`catalog.json`, `catalog.json.sig`) |
 | `src-tauri/examples/rua-sign.rs` | The maintainer's signing tool (key pair, catalog, release zip) |
 | `src-tauri/` | Rust core crate `rua-core` (`rua_core`) |
@@ -97,6 +99,10 @@ then delete `emulators\rua` and that one file.
   Qt-style settings files.
 - `install.rs`: installing, updating and uninstalling add-ons, update checks,
   copying keys and firmware.
+- `unpack.rs`: taking the files out of a zip, an MSI or an Inno Setup installer,
+  without running it.
+- `apps.rs`: apps such as Stremio: their entry in EmulationStation, their own
+  data folder, full screen and closing.
 - `catalog.rs`: the built-in and online catalogs; `trust.rs`: checking
   signatures against RUA's key; `selfupdate.rs`: RUA updating itself.
 - `running.rs`: what's open from the RetroBat folder, and asking
@@ -321,6 +327,18 @@ own systems (Switch) need nothing reloaded.
   in `files`, given to the loader with `--profile`. The two
   `defender-*-declined.txt` files keep the loader from asking to leave its games
   out of Windows Defender's scans; deleting one brings the question back.
+- **Stremio** and **Nuvio** (`manifests/stremio.manifest.json`,
+  `manifests/nuvio.manifest.json`) are apps (`"app"` in the manifest), not
+  emulators: each has a system with one entry (`roms\stremio\stremio.app`) that
+  opens it. They only come as installers, so RUA takes the files out and never
+  runs them: nothing is installed in Windows. `APPDATA`, `LOCALAPPDATA` and
+  WebView2's folder point into the app's `data` folder, which is kept through
+  updates. Nuvio is the exception for its sign-in, which it keeps in the Windows
+  registry. RUA makes Stremio full screen (Nuvio does it itself), closes either
+  on Select + Start, and ends an app that only hid its window. Nuvio is an MSI
+  from its GitHub releases. Stremio's GitHub releases have no files, so they
+  only give RUA the version (`github-tag`): the installer comes from Stremio's
+  own server, `dl.strem.io`, checked against the SHA-256 Stremio lists there.
 
 ## Installing, updating, uninstalling
 
@@ -331,12 +349,14 @@ The add-on page's **Install** button installs every emulator of the add-on
    (pre-releases only when `prerelease`). For `github-release`, only that repo's
    own release files, and only ones GitHub lists a SHA-256 for. For
    `forgejo-release` (a project's own Forgejo site, which lists no checksums),
-   only files served over HTTPS from that site or its `downloadHosts`.
+   only files served over HTTPS from that site or its `downloadHosts`. For
+   `github-tag`, the version comes from GitHub, and the file and its SHA-256
+   from the project's own list (`url`).
 2. Downloads it to `user\rua\downloads`, checking the SHA-256 as it goes when
    there is one, and the size when the site lists it. A download that matches a
    known SHA-256 is reused, so a retry doesn't fetch it again. The SHA-256 of
    every file installed is recorded either way.
-3. Unzips it to `user\rua\tmp`, refusing entries that point outside the folder.
+3. Unpacks it to `user\rua\tmp`, refusing entries that point outside the folder.
 4. Swaps it in: an existing `emulators\<emulator>` moves to
    `user\rua\backups\<add-on>\<emulator>` (one backup each), and its data
    folder (`user`) and `keep` entries (RetroBat's own `Configure Ryujinx.bat`)
@@ -409,6 +429,9 @@ To add one, drop the SVG in and add the id with its colours to `SYSTEM_ART` in
   by f.caruso, based on Carbon by Rookervik and simple by Nils Bonenberger).
 - `ps5.svg`: `ps5-w.svg` from Team PixN's Carbon-PixN theme (GPL-3.0).
 - `arcade.svg`: drawn for RUA.
+- `stremio.svg`: from Stremio's [brand files](https://github.com/Stremio/stremio-brand);
+  `nuvio.png`: from Nuvio Desktop (GPL-3.0). Both keep their own colours
+  (`color: true`).
 
 The logos are trademarks of Nintendo and Sony and are only used to name the
 systems. RUA isn't made or endorsed by either.
@@ -423,10 +446,13 @@ of what was tried is in the [release notes](https://github.com/KevoBato/RUA/rele
 
 **Works**
 
-- Installing all four add-ons from their current releases (2026-12-29: Open
+- Installing the four emulator add-ons from their current releases (2026-12-29: Open
   Arcade Loader v0.51, KytyPS5 2026-12-04, Eden v0.2.1, Ryujinx 1.4.0,
   Eglantine daily-20261228, Lichii build-861), checked in a stand-in RetroBat
   folder without starting games.
+- Stremio v5.0.31 and Nuvio 0.1.45-beta: installing, opening full screen,
+  closing and uninstalling, started by RUA's launcher rather than from
+  EmulationStation.
 - Uninstalling Switch and Switch 2, which keeps games, and RUA updating itself.
 - Games started from EmulationStation, with real keys and firmware where they
   need them: Pokemon Violet (Eden; Ryujinx boots it too), Mario Kart World
@@ -444,6 +470,8 @@ of what was tried is in the [release notes](https://github.com/KevoBato/RUA/rele
   fullscreen or a second screen.
 - Every button in game, the control options (dead zone, controller type...)
   with a pad, and most of Lichii's options.
+- Stremio and Nuvio opened from EmulationStation, with a pad, and playing a
+  video.
 - Games in Open Arcade Loader v0.51, and its Linux games beyond a dry run.
 - Other pads, wheels and light guns, and RetroBat versions other than 8.4.1.
 
@@ -458,6 +486,8 @@ developers' work. Thanks to:
   [Eglantine](https://github.com/Eglantine-Community/Eglantine),
   [Lichii](https://github.com/zortos293/lichii) and
   [KytyPS5](https://github.com/KytyPS5/KytyPS5).
+- [Stremio](https://www.stremio.com) and [NuvioMedia](https://github.com/NuvioMedia),
+  for their media apps.
 - The [RetroBat](https://www.retrobat.org) team, for RetroBat itself.
 
 ## License

@@ -184,6 +184,8 @@ function drawAppUpdate() {
 }
 
 const builtin = (m) => !!m.retrobat.builtinSystem;
+// An app (Stremio, Nuvio) rather than emulators: one entry, no games
+const isApp = (m) => m.retrobat.emulators.some((e) => e.app);
 
 async function checkUpdates(m, { force = false } = {}) {
   if (!state.retrobatOk || !state.installed.has(m.id)) return;
@@ -208,7 +210,7 @@ async function startUninstall(m, deleteData) {
     const refreshed = !builtin(m) && await call("refresh_emulation_station", { retrobatRoot: state.retrobatRoot }).catch(() => false);
     state.job.step = builtin(m)
       ? `${m.name} is uninstalled. RetroBat's ${m.retrobat.systemId} system is still there, without these emulators.`
-      : `${m.name} is uninstalled${refreshed ? ", and RetroBat has dropped " + theSystems(m) : ""}. Your games in ${romsFolders(m)} are still there.`;
+      : `${m.name} is uninstalled${refreshed ? ", and RetroBat has dropped " + theSystems(m) : ""}.${isApp(m) ? "" : ` Your games in ${romsFolders(m)} are still there.`}`;
   } catch (e) {
     state.job.done = true;
     state.job.error = errorText(e);
@@ -338,6 +340,9 @@ const SYSTEM_ART = {
   // add-ons with many arcade systems: teal, with a joystick of RUA's own
   // RUA's own orange and violet
   "control-center": { logo: true, tint: ["#ff8a2b", "#7c3aed"], bg: "radial-gradient(120% 70% at 50% 38%, #ff8a2b 0%, #c2410c 36%, #5b21b6 78%, #1e0b3a 100%)" },
+  // Media apps, in their own logos' colours
+  stremio: { logo: true, color: true, tint: ["#7b5bf5", "#1155d9"], bg: "radial-gradient(120% 70% at 50% 38%, #4b3aa8 0%, #2a2166 38%, #151233 78%, #0a0918 100%)" },
+  nuvio: { logo: true, color: true, file: "nuvio.png", tint: ["#b14cf0", "#35c3e8"], bg: "radial-gradient(120% 70% at 50% 38%, #3d1f63 0%, #24123f 40%, #110a20 78%, #07050d 100%)" },
   arcade: { logo: true, tint: ["#14b8a6", "#7c3aed"], bg: "radial-gradient(120% 70% at 50% 38%, #1fb8a5 0%, #0f766e 38%, #1e2a63 78%, #0b0a24 100%)" },
 };
 
@@ -351,7 +356,7 @@ function artMark(m, backdrop) {
     style: backdrop ? null : { fontSize: `${Math.min(46, Math.floor(220 / Math.max(id.length, 1)))}px` },
   }, id);
   if (!SYSTEM_ART[id]?.logo) return text();
-  const img = el("img", { class: "art-logo", src: `logos/${id}.svg`, alt: "", draggable: false });
+  const img = el("img", { class: SYSTEM_ART[id].color ? "art-logo own" : "art-logo", src: `logos/${SYSTEM_ART[id].file || `${id}.svg`}`, alt: "", draggable: false });
   img.addEventListener("error", () => img.replaceWith(text()), { once: true });
   return img;
 }
@@ -428,7 +433,7 @@ function needsTags(m) {
     r.minRamGb && el("span", { class: "tag" }, icon("memory"), `${r.minRamGb} GB RAM`),
     r.minVramGb && el("span", { class: "tag" }, icon("chip"), `${r.minVramGb} GB VRAM`),
     m.retrobat.requiresBios && el("span", { class: "tag" }, icon("key"), "Your own BIOS / keys"),
-    el("span", { class: "tag" }, icon("disc"), m.retrobat.romExtensions.join(" ")),
+    !isApp(m) && el("span", { class: "tag" }, icon("disc"), m.retrobat.romExtensions.join(" ")),
   ];
 }
 
@@ -579,6 +584,8 @@ const SHOTS = {
     ["eglantine-graphics", "Eglantine: graphics settings"],
     ["lichii-library", "Lichii: before any games are added"],
   ],
+  stremio: [["stremio", "Stremio's home, without an account"]],
+  nuvio: [["nuvio", "Nuvio's home"]],
   "control-center": [["control-center", "The panel, over a made-up game"]],
 };
 const shotUrl = (file) => `shots/${file}.jpg`;
@@ -740,9 +747,10 @@ function addonPage(route) {
     ["Status", cap(m.status)],
     ["Category", `${CATEGORY[m.category]} · ${cap(m.subcategory)}`],
     [systemsOf(m).length > 1 ? "Systems" : "System", systemsOf(m).join(", ")],
-    ["Emulators", m.retrobat.emulators.map((e) => e.name).join(", ")],
-    ["ROM types", m.retrobat.romExtensions.join(" ")],
-    ["BIOS / keys", m.retrobat.requiresBios ? "You supply them" : "Not needed"],
+    !isApp(m) && ["Emulators", m.retrobat.emulators.map((e) => e.name).join(", ")],
+    !isApp(m) && ["ROM types", m.retrobat.romExtensions.join(" ")],
+    !isApp(m) && ["BIOS / keys", m.retrobat.requiresBios ? "You supply them" : "Not needed"],
+    isApp(m) && ["Close it", "Hold Select + Start"],
     r.minRamGb && ["Memory", `${r.minRamGb} GB or more`],
     r.minVramGb && ["Video memory", `${r.minVramGb} GB or more`],
   ].filter(Boolean);
@@ -813,11 +821,12 @@ function uninstallPanel(m) {
   const box = el("input", { type: "checkbox" });
   return el("div", { class: "panel job failed" },
     el("h3", {}, `Uninstall ${m.name}?`),
-    el("p", {}, builtin(m)
+    el("p", {}, isApp(m) ? `Removes ${names} and ${theSystems(m)} from RetroBat.`
+      : builtin(m)
       ? `Removes ${names} from RetroBat. RetroBat's ${m.retrobat.systemId} system and its own files stay, and so do your games and the bios folder.`
       : `Removes ${names} and ${theSystems(m)} from RetroBat. Your games in ${romsFolders(m)} and the bios folder stay.`),
     dataDirs.length > 0 && el("label", { class: "check" }, box,
-      el("span", {}, `Also delete saves, settings and the keys copied into ${dataDirs.join(", ")}`)),
+      el("span", {}, isApp(m) ? `Also delete its data and settings in ${dataDirs.join(", ")}` : `Also delete saves, settings and the keys copied into ${dataDirs.join(", ")}`)),
     el("div", { class: "row" },
       el("button", { class: "btn danger", type: "button", on: { click: () => startUninstall(m, box.checked) } }, icon("trash"), "Uninstall"),
       el("button", { class: "btn", type: "button", on: { click: () => { state.confirmUninstall = null; render(); } } }, "Cancel")));
@@ -948,6 +957,7 @@ function biosStatusView(m, s, installed, args, refresh) {
 }
 
 function sourceText(src) {
+  if (src.type === "github-tag") return `${src.downloadHosts[0]}, newest version on ${src.repo}'s GitHub`;
   if (src.type === "forgejo-release") return `${src.host}, newest release`;
   if (src.type !== "github-release") return src.type.replace("-", " ");
   return `${src.repo} on GitHub, newest ${src.prerelease ? "build" : "release"}`;
@@ -957,7 +967,7 @@ function emulatorsPanel(m) {
   const sys = m.retrobat.systemId;
   const many = m.retrobat.emulators.length > 1;
   return el("div", { class: "panel" },
-    el("h3", {}, many ? `${m.retrobat.emulators.length} emulators` : "Emulator"),
+    el("h3", {}, many ? `${m.retrobat.emulators.length} emulators` : isApp(m) ? "The app" : "Emulator"),
     many && el("p", { class: "note" }, builtin(m)
       ? "Pick which one runs games in EmulationStation, for the whole system or for one game."
       : `${m.retrobat.emulators[0].name} runs games unless you pick another in EmulationStation, for the whole system or for one game.`),
@@ -970,11 +980,11 @@ function emulatorsPanel(m) {
         el("dl", { class: "facts" }, [
           ["Folder", e.emulatorDir],
           ["Program", e.executable],
-          ["Saves & settings", e.dataDir ? `${e.emulatorDir}/${e.dataDir}` : builtin(m) ? "Where RetroBat keeps them" : "The emulator's own"],
+          [isApp(m) ? "Data & settings" : "Saves & settings", e.dataDir ? `${e.emulatorDir}/${e.dataDir}` : builtin(m) ? "Where RetroBat keeps them" : "The emulator's own"],
           ["Download", sourceText(e.source)],
-          ["Options in RetroBat", builtin(m) ? "RetroBat's own"
+          !isApp(m) && ["Options in RetroBat", builtin(m) ? "RetroBat's own"
             : e.settings?.length ? `${e.settings.length}, per system or per game` : "None"],
-        ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))))));
+        ].filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))))));
 }
 
 function planTab(m) {

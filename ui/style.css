@@ -318,6 +318,8 @@ input { font: inherit; color: inherit; }
 }
 .hero > .backdrop { position: absolute; inset: 0; }
 .hero > .backdrop .art-system { font-size: 150px; top: 6%; left: 38%; text-align: left; color: #ffffff17; }
+/* a logo that needs its own colours to read (Stremio, Nuvio) */
+.art .art-logo.own { filter: drop-shadow(0 6px 22px #0007); }
 .hero > .backdrop .art-logo { top: 50%; left: auto; right: 5%; width: 36%; height: 56%; transform: translateY(-50%); object-position: center; filter: brightness(0) invert(1) drop-shadow(0 8px 28px #0008); }
 .hero::after {
   content: "";

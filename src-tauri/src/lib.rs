@@ -1,4 +1,5 @@
 
+pub mod apps;
 pub mod bios;
 pub mod catalog;
 pub mod center;
@@ -17,6 +18,7 @@ pub mod sdl;
 pub mod settings;
 pub mod selfupdate;
 pub mod trust;
+pub mod unpack;
 pub mod verifier;
 
 /// Installs an add-on in the background, sending `rua-install` events with

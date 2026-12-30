@@ -166,7 +166,8 @@
                       "github-release",
                       "direct-release",
                       "local-archive",
-                      "forgejo-release"
+                      "forgejo-release",
+                      "github-tag"
                     ]
                   },
                   "repo": {
@@ -187,7 +188,7 @@
                   "url": {
                     "type": "string",
                     "pattern": "^https://",
-                    "description": "direct-release / local-archive: the file's URL."
+                    "description": "direct-release / local-archive: the file's URL. github-tag: the project's list of a version's files and their SHA-256, with {tag} where the version goes."
                   },
                   "sha256": {
                     "type": "string",
@@ -255,6 +256,23 @@
                         "sha256"
                       ]
                     }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "type": {
+                          "const": "github-tag"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "repo",
+                        "asset",
+                        "url",
+                        "downloadHosts"
+                      ]
+                    }
                   }
                 ]
               },
@@ -278,7 +296,7 @@
                 "default": [
                   "{rom}"
                 ],
-                "description": "The emulator's command line; exactly one item contains {rom}, where the game's path goes."
+                "description": "The emulator's command line; exactly one item contains {rom}, where the game's path goes. An app has no {rom}."
               },
               "dataDir": {
                 "type": "string",
@@ -507,7 +525,7 @@
                   "properties": {
                     "path": {
                       "type": "string",
-                      "pattern": "\\.(txt|yaml|json|ini)$"
+                      "pattern": "\\.(txt|yaml|json|ini|properties)$"
                     },
                     "text": {
                       "type": "string",
@@ -515,6 +533,18 @@
                     }
                   }
                 }
+              },
+              "app": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fullscreen": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "RUA makes its window full screen; not for an app that does it itself."
+                  }
+                },
+                "description": "It's an app such as a media player, not an emulator: it has no games, is the only one in its system, and keeps its data in dataDir."
               }
             }
           }

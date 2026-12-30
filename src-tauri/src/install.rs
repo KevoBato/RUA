@@ -249,6 +249,51 @@ pub fn pick_forge_release(
     })
 }
 
+// ---- a version on GitHub, its files on the project's own server ----
+
+/// A project's list of one version's files (Stremio's update descriptor).
+#[derive(Debug, Clone, Deserialize)]
+pub struct FileList {
+    pub files: Vec<ListedFile>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ListedFile {
+    pub url: String,
+    /// SHA-256.
+    pub checksum: String,
+}
+
+/// The file of version `tag` the source wants, from the project's own list.
+pub fn pick_listed_file(
+    emulator_id: &str,
+    source: &SourceSpec,
+    tag: &str,
+    list: &FileList,
+) -> Result<ResolvedDownload, InstallError> {
+    let name = |f: &ListedFile| f.url.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").to_string();
+    let Some(file) = list.files.iter().find(|f| source.asset_matches(&name(f))) else {
+        return Err(InstallError::NoRelease {
+            repo: source.repo.clone().unwrap_or_default(),
+            asset: source.asset.clone().unwrap_or_default(),
+        });
+    };
+    if !https_host(&file.url).is_some_and(|h| source.download_hosts.iter().any(|a| a.eq_ignore_ascii_case(h))) {
+        return Err(InstallError::Unverifiable(format!("{tag} isn't served from the project's own site: {}", file.url)));
+    }
+    if file.checksum.len() != 64 || !file.checksum.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(InstallError::Unverifiable(format!("{tag} has no SHA-256 listed, so RUA won't install it")));
+    }
+    Ok(ResolvedDownload {
+        emulator_id: emulator_id.to_string(),
+        version: tag.to_string(),
+        file_name: name(file),
+        url: file.url.clone(),
+        sha256: Some(file.checksum.to_ascii_lowercase()),
+        size: None,
+    })
+}
+
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .user_agent(USER_AGENT)
@@ -273,6 +318,34 @@ pub fn resolve(emulator: &EmulatorSpec) -> Result<ResolvedDownload, InstallError
                 .into_json()
                 .map_err(|e| gh(e.to_string()))?;
             pick_release(&emulator.id, source, &releases)
+        }
+        "github-tag" => {
+            let repo = source.repo.clone().unwrap_or_default();
+            let gh = |reason: String| InstallError::Github { repo: repo.clone(), reason };
+            let releases: Vec<GithubRelease> = agent()
+                .get(&format!("https://api.github.com/repos/{repo}/releases?per_page=10"))
+                .set("Accept", "application/vnd.github+json")
+                .call()
+                .map_err(|e| gh(e.to_string()))?
+                .into_json()
+                .map_err(|e| gh(e.to_string()))?;
+            let template = source.url.clone().unwrap_or_default();
+            // A version can be on GitHub a little before its files are up
+            for release in releases.iter().filter(|r| !r.draft && (source.prerelease || !r.prerelease)).take(4) {
+                let tag = &release.tag_name;
+                if !tag.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) {
+                    continue;
+                }
+                match agent().get(&template.replace(crate::manifest::TAG_ARG, tag)).call() {
+                    Ok(reply) => {
+                        let list: FileList = reply.into_json().map_err(|e| gh(e.to_string()))?;
+                        return pick_listed_file(&emulator.id, source, tag, &list);
+                    }
+                    Err(ureq::Error::Status(403 | 404, _)) => continue,
+                    Err(e) => return Err(gh(e.to_string())),
+                }
+            }
+            Err(InstallError::NoRelease { repo: repo.clone(), asset: source.asset.clone().unwrap_or_default() })
         }
         "forgejo-release" => {
             let repo = source.repo.clone().unwrap_or_default();
@@ -642,10 +715,13 @@ fn install_addon_inner(
         let (file, sha256) = download(&dl, &downloads_dir, progress)?;
         downloaded.push(file.clone());
 
-        step(&emu.id, "unzipping", format!("Unzipping {}", dl.file_name));
+        step(&emu.id, "unzipping", format!("Unpacking {}", dl.file_name));
         let staging = tmp_dir.join(format!("{}-{stamp}", emu.id));
         let _ = fs::remove_dir_all(&staging);
-        unzip(&file, &staging)?;
+        if let Err(e) = crate::unpack::unpack(&file, &staging) {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(e);
+        }
         let Some(root) = program_root(&staging, &emu.executable) else {
             let _ = fs::remove_dir_all(&staging);
             return Err(InstallError::NoProgram { emulator: emu.name.clone(), exe: emu.executable.clone() });
@@ -693,6 +769,8 @@ fn install_addon_inner(
     ) {
         fs::create_dir_all(&dir).map_err(io_err("couldn't create", &dir))?;
     }
+    let roms = paths.roms_dir(system);
+    crate::apps::add_entries(paths, manifest).map_err(io_err("couldn't write in", &roms))?;
     // RetroBat starts these emulators, not RUA: they get the keys and
     // firmware now (and again with sync_bios_files)
     sync_addon_bios(paths, manifest)?;
@@ -833,6 +911,7 @@ pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool)
         }
     }
 
+    crate::apps::remove_entries(paths, manifest);
     let backups = paths.user_rua_dir().join("backups").join(&manifest.id);
     if backups.exists() {
         fs::remove_dir_all(&backups).map_err(io_err("couldn't remove", &backups))?;
@@ -852,6 +931,23 @@ pub fn uninstall_addon(paths: &RetroBatPaths, addon_id: &str, delete_data: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_listed_file_must_be_the_projects_own_and_have_a_checksum() {
+        let stremio: AddonManifest =
+            serde_json::from_str(include_str!("../../manifests/stremio.manifest.json")).unwrap();
+        stremio.validate().unwrap();
+        let source = &stremio.default_emulator().source;
+        let list = |url: &str, sum: &str| FileList { files: vec![ListedFile { url: url.into(), checksum: sum.into() }] };
+        let url = "https://dl.strem.io/stremio-shell-ng/v5.0.31/StremioSetup-v5.0.31_x64.exe";
+        let ok = pick_listed_file("stremio", source, "v5.0.31", &list(url, &"AB".repeat(32))).unwrap();
+        assert_eq!((ok.version.as_str(), ok.file_name.as_str()), ("v5.0.31", "StremioSetup-v5.0.31_x64.exe"));
+        assert_eq!(ok.sha256, Some("ab".repeat(32)));
+        assert!(pick_listed_file("stremio", source, "v5.0.31", &list(url, "")).is_err());
+        for bad in ["https://example.com/StremioSetup-v5.0.31_x64.exe", "http://dl.strem.io/StremioSetup-v5.0.31_x64.exe", "https://dl.strem.io/other.exe"] {
+            assert!(pick_listed_file("stremio", source, "v5.0.31", &list(bad, &"ab".repeat(32))).is_err(), "{bad}");
+        }
+    }
 
     fn temp(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("rua-install-{tag}-{}", std::process::id()));

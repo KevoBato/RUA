@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1.0",
+  "id": "nuvio",
+  "name": "Nuvio",
+  "category": "media",
+  "subcategory": "streaming",
+  "version": "0.1.0",
+  "status": "beta",
+  "description": "Nuvio in RetroBat: a free, open-source media app that turns the sources you bring into a library with artwork, ratings and subtitles, and keeps your place. It opens full screen from its own system and works with an Xbox-style controller. Nuvio is developed by NuvioMedia; RUA downloads it from its official GitHub releases.",
+  "retrobat": {
+    "systemId": "nuvio",
+    "romExtensions": [
+      ".app"
+    ],
+    "requiresBios": false,
+    "biosHints": [],
+    "emulators": [
+      {
+        "id": "nuvio",
+        "name": "Nuvio",
+        "version": "newest",
+        "source": {
+          "type": "github-release",
+          "repo": "NuvioMedia/NuvioDesktop",
+          "asset": "Nuvio-Windows-x64-*.msi",
+          "prerelease": true
+        },
+        "emulatorDir": "emulators/nuvio",
+        "executable": "Nuvio.exe",
+        "args": [],
+        "dataDir": "data",
+        "app": {
+          "fullscreen": false
+        },
+        "exitHotkey": true,
+        "files": [
+          {
+            "path": "data/Roaming/Nuvio/nuvio_window_state.properties",
+            "text": "was_fullscreen=true\n"
+          }
+        ]
+      }
+    ]
+  },
+  "requirements": {
+    "os": "windows-x64",
+    "minRamGb": 4
+  },
+  "warnings": [
+    "Nuvio's desktop app is still a beta.",
+    "Update it here in RUA. If Nuvio offers an update itself, skip it: its own updater would install a second copy in Windows.",
+    "Nuvio keeps its sign-in in Windows, not in RetroBat: if you're already signed in to Nuvio on this PC, this one opens signed in too, and uninstalling it here doesn't sign you out."
+  ]
+}

@@ -100,17 +100,22 @@ pub fn render_system_entry(manifest: &AddonManifest, system: &SystemSpec) -> Str
         .collect::<Vec<_>>()
         .join("\n");
 
+    // As RetroBat lists KODI: a media app, with nothing to scrape
+    let is_app = manifest.default_emulator().app.is_some();
+    let maker = if is_app { "\n    <manufacturer>Medias</manufacturer>" } else { "" };
+    let platform = if is_app { "ignore" } else { &sys_id };
+
     format!(
         r#"  <system>
     <name>{sys_id}</name>
-    <fullname>{name}</fullname>
+    <fullname>{name}</fullname>{maker}
     <path>~\..\roms\{sys_id}</path>
     <extension>{exts}</extension>
     <command>{command}</command>
     <emulators>
 {emulators}
     </emulators>
-    <platform>{sys_id}</platform>
+    <platform>{platform}</platform>
     <theme>{sys_id}</theme>
   </system>"#
     )
@@ -169,6 +174,7 @@ pub fn generate_launch_table(manifest: &AddonManifest, system: &SystemSpec) -> R
                 name: e.name.clone(),
                 controllers: e.controllers.clone(),
                 exit_hotkey: e.exit_hotkey,
+                app: e.app.clone(),
             })
             .collect(),
     };
@@ -315,6 +321,7 @@ mod tests {
             settings: Vec::new(),
             controllers: Some("eden".into()),
             exit_hotkey: false,
+            app: None,
             files: Vec::new(),
             bios_files: vec![crate::manifest::BiosFiles {
                 from: "bios/switch2".into(),

@@ -1,6 +1,60 @@
 {
   "manifests": [
     {
+      "category": "media",
+      "description": "Nuvio in RetroBat: a free, open-source media app that turns the sources you bring into a library with artwork, ratings and subtitles, and keeps your place. It opens full screen from its own system and works with an Xbox-style controller. Nuvio is developed by NuvioMedia; RUA downloads it from its official GitHub releases.",
+      "id": "nuvio",
+      "name": "Nuvio",
+      "requirements": {
+        "minRamGb": 4,
+        "os": "windows-x64"
+      },
+      "retrobat": {
+        "biosHints": [],
+        "emulators": [
+          {
+            "app": {
+              "fullscreen": false
+            },
+            "args": [],
+            "dataDir": "data",
+            "emulatorDir": "emulators/nuvio",
+            "executable": "Nuvio.exe",
+            "exitHotkey": true,
+            "files": [
+              {
+                "path": "data/Roaming/Nuvio/nuvio_window_state.properties",
+                "text": "was_fullscreen=true\n"
+              }
+            ],
+            "id": "nuvio",
+            "name": "Nuvio",
+            "source": {
+              "asset": "Nuvio-Windows-x64-*.msi",
+              "prerelease": true,
+              "repo": "NuvioMedia/NuvioDesktop",
+              "type": "github-release"
+            },
+            "version": "newest"
+          }
+        ],
+        "requiresBios": false,
+        "romExtensions": [
+          ".app"
+        ],
+        "systemId": "nuvio"
+      },
+      "schemaVersion": "1.0",
+      "status": "beta",
+      "subcategory": "streaming",
+      "version": "0.1.0",
+      "warnings": [
+        "Nuvio's desktop app is still a beta.",
+        "Update it here in RUA. If Nuvio offers an update itself, skip it: its own updater would install a second copy in Windows.",
+        "Nuvio keeps its sign-in in Windows, not in RetroBat: if you're already signed in to Nuvio on this PC, this one opens signed in too, and uninstalling it here doesn't sign you out."
+      ]
+    },
+    {
       "category": "emulators",
       "description": "PC-based arcade games in RetroBat: Taito Type X and NESiCAxLive, Sega RingEdge, RingWide and Nu, Raw Thrills, Namco ES3 and more, each board as its own system. Windows games run directly on Windows and Linux ones through the Linux loader that comes with it, with controllers, wheels and light guns. Open Arcade Loader is developed by aderumier of Team Pixel Nostalgia; RUA downloads it from its official GitHub releases.",
       "id": "openarcadeloader",
@@ -1332,6 +1386,59 @@
         "Very early emulation: few PS5 games get past their menus, and many don't start at all.",
         "Bring your own dumped games: unpack each PKG into a folder ending in .ps5 in RetroBat\\roms\\ps5. KytyPS5 needs no BIOS or firmware.",
         "Only download KytyPS5 from github.com/KytyPS5/KytyPS5: other \"PS5 emulator\" sites and repos are often fakes or malware."
+      ]
+    },
+    {
+      "category": "media",
+      "description": "Stremio in RetroBat: movies, shows and channels in one library that follows your Stremio account. It opens full screen from its own system, and what it plays comes from the Stremio add-ons you choose. Stremio is developed by Smart Code; RUA follows the versions on its official GitHub and downloads each one from Stremio's own server, as GitHub doesn't carry the Windows app.",
+      "id": "stremio",
+      "name": "Stremio",
+      "requirements": {
+        "minRamGb": 4,
+        "os": "windows-x64"
+      },
+      "retrobat": {
+        "biosHints": [],
+        "emulators": [
+          {
+            "app": {
+              "fullscreen": true
+            },
+            "args": [
+              "--autoupdater-endpoint=https://127.0.0.1:9/"
+            ],
+            "dataDir": "data",
+            "emulatorDir": "emulators/stremio",
+            "executable": "stremio-shell-ng.exe",
+            "exitHotkey": true,
+            "id": "stremio",
+            "name": "Stremio",
+            "source": {
+              "asset": "StremioSetup-*_x64.exe",
+              "downloadHosts": [
+                "dl.strem.io"
+              ],
+              "repo": "Stremio/stremio-shell-ng",
+              "type": "github-tag",
+              "url": "https://dl.strem.io/stremio-shell-ng/%5Bversions%5D/{tag}_x64.json"
+            },
+            "version": "newest"
+          }
+        ],
+        "requiresBios": false,
+        "romExtensions": [
+          ".app"
+        ],
+        "systemId": "stremio"
+      },
+      "schemaVersion": "1.0",
+      "status": "beta",
+      "subcategory": "streaming",
+      "version": "0.1.0",
+      "warnings": [
+        "To use a controller, turn on gamepad support once in Stremio's settings, under Interface.",
+        "Update it here in RUA: Stremio's own updater is off, as it would install a second copy in Windows.",
+        "RUA's Stremio keeps its own sign-in and settings, separate from one installed in Windows. Close that one first: only one Stremio can be open."
       ]
     },
     {
@@ -4700,5 +4807,5 @@
     }
   ],
   "schema": 3,
-  "sequence": 11
+  "sequence": 12
 }

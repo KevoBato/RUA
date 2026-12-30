@@ -57,6 +57,9 @@ pub struct LaunchEntry {
     /// RUA closes it on Select + Start.
     #[serde(default)]
     pub exit_hotkey: bool,
+    /// It's an app, not an emulator (see `apps.rs`).
+    #[serde(default)]
+    pub app: Option<crate::manifest::AppSpec>,
 }
 
 #[derive(Debug, Error)]
@@ -100,6 +103,7 @@ pub struct Launch {
     /// RetroBat's SDL3.dll, for the pads and the exit hotkey.
     pub sdl_dll: PathBuf,
     pub exit_hotkey: bool,
+    pub app: Option<crate::manifest::AppSpec>,
 }
 
 /// The pads to write into an emulator's settings before the game.
@@ -238,12 +242,15 @@ pub fn resolve(paths: &RetroBatPaths, launch: &LaunchArgs) -> Result<Launch, Lau
             return Err(unsafe_("biosFiles", &format!("{} -> {}", b.from, b.to)));
         }
     }
-    if entry.args.iter().filter(|a| a.contains(ROM_ARG)).count() != 1
+    if entry.args.iter().filter(|a| a.contains(ROM_ARG)).count() != usize::from(entry.app.is_none())
         || entry.args.iter().any(|a| a.chars().any(char::is_control))
     {
         return Err(unsafe_("args", &entry.args.join(" ")));
     }
 
+    if entry.app.is_some() && entry.data_dir.is_none() {
+        return Err(unsafe_("app", &entry.id));
+    }
     if entry.controllers.as_deref().is_some_and(|c| !crate::manifest::CONTROLLER_STYLES.contains(&c)) {
         return Err(unsafe_("controllers", entry.controllers.as_deref().unwrap_or("")));
     }
@@ -290,6 +297,7 @@ pub fn resolve(paths: &RetroBatPaths, launch: &LaunchArgs) -> Result<Launch, Lau
         pads,
         sdl_dll: paths.root.join("emulationstation").join("SDL3.dll"),
         exit_hotkey: entry.exit_hotkey,
+        app: entry.app.clone(),
     })
 }
 
@@ -344,12 +352,39 @@ pub fn run(launch: &Launch) -> Result<i32, LaunchError> {
     if !launch.pads.as_ref().is_some_and(|p| p.options.no_raw_input) {
         command.env("SDL_JOYSTICK_RAWINPUT", "1");
     }
+    if let (Some(_), Some(data)) = (&launch.app, &launch.data_dir) {
+        for (name, dir) in crate::apps::environment(data) {
+            fs::create_dir_all(&dir).map_err(start)?;
+            command.env(name, dir);
+        }
+    }
     let mut child = command.spawn().map_err(start)?;
+    if let Some(app) = &launch.app {
+        return run_app(launch, app.fullscreen, &mut child).map_err(start);
+    }
     if launch.exit_hotkey {
-        watch_exit_hotkey(&launch.sdl_dll, &mut child);
+        watch_exit_hotkey(&launch.sdl_dll, &mut child, false);
     }
     let status = child.wait().map_err(start)?;
     Ok(status.code().unwrap_or(1))
+}
+
+/// Waits for an app to close, while looking after its window and its exit
+/// hotkey (see `apps.rs`).
+fn run_app(launch: &Launch, fullscreen: bool, child: &mut std::process::Child) -> std::io::Result<i32> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let pid = child.id();
+    let closed = AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| crate::apps::look_after(pid, fullscreen, &|| closed.load(Ordering::Relaxed)));
+        if launch.exit_hotkey {
+            watch_exit_hotkey(&launch.sdl_dll, child, true);
+        }
+        let status = child.wait();
+        closed.store(true, Ordering::Relaxed);
+        // Closing it is how an app ends: whatever code it gives, ES needn't warn
+        status.map(|_| 0)
+    })
 }
 
 /// Writes the players' pads into the emulator's settings, and its RetroBat
@@ -376,7 +411,7 @@ fn set_up_pads(launch: &Launch, setup: &PadSetup) {
 /// Closes the game on RetroBat's exit hotkey (Select + Start), for an emulator
 /// without a shortcut of its own: asks its windows to close, then ends it if
 /// it's still there after a few seconds.
-fn watch_exit_hotkey(dll: &std::path::Path, child: &mut std::process::Child) {
+fn watch_exit_hotkey(dll: &std::path::Path, child: &mut std::process::Child, app: bool) {
     let Some(sdl) = crate::sdl::Sdl::load(dll) else {
         return;
     };
@@ -385,12 +420,19 @@ fn watch_exit_hotkey(dll: &std::path::Path, child: &mut std::process::Child) {
     let hit = sdl.wait_for_exit_hotkey(&|| matches!(cell.borrow_mut().try_wait(), Ok(Some(_))));
     drop(sdl);
     if hit {
-        crate::running::close_windows_of(pid);
+        // An app's window can belong to a process it started
+        let pids = if app { crate::apps::tree(pid, &crate::running::processes()) } else { vec![pid] };
+        for p in pids {
+            crate::running::close_windows_of(p);
+        }
         for _ in 0..30 {
             if matches!(child.try_wait(), Ok(Some(_))) {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        if app {
+            crate::apps::end_tree(pid);
         }
         let _ = child.kill();
     }
