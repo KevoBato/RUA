@@ -63,7 +63,7 @@ async function call(cmd, args) {
 
 const errorText = (e) => (typeof e === "string" ? e : e?.message || String(e));
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
-const CATEGORY = { emulators: "Emulators", utilities: "Utilities", media: "Media", other: "Other" };
+const CATEGORY = { emulators: "Emulators", media: "Media", utilities: "Utilities", other: "Other" };
 
 // ---------------------------------------------------------------- state
 
