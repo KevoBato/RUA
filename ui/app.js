@@ -313,7 +313,7 @@ function jobPanel(m) {
   if (!state.job || state.job.id !== m.id) return null;
   // The button stays the same one while the progress is redrawn, or a click
   // on it could be lost
-  const cancel = el("button", { class: "btn", type: "button", on: { click: () => {
+  const cancel = el("button", { class: "btn", type: "button", hidden: true, on: { click: () => {
     state.job.cancelling = true;
     drawJob();
     call("cancel_install").catch(() => {});
@@ -331,7 +331,10 @@ function drawJob() {
   jobEl.className = "panel job" + (j.error ? " failed" : j.done ? " ok" : "");
   const [body, cancel] = jobEl.children;
   // Once the files are being put in place it finishes
+  const wasHidden = cancel.hidden;
   cancel.hidden = j.done || j.kind !== "install" || !["finding", "downloading", "unzipping"].includes(j.phase);
+  // Within a pad's reach at once: an install can take only seconds
+  if (wasHidden && !cancel.hidden && usingPad()) cancel.focus({ preventScroll: true });
   cancel.disabled = !!j.cancelling;
   cancel.textContent = j.cancelling ? "Cancelling…" : "Cancel";
   body.replaceChildren(...[
@@ -347,15 +350,22 @@ function drawJob() {
 const mainEl = document.getElementById("main");
 
 function go(route, { remember = true } = {}) {
-  if (remember) state.history.push(state.route);
+  if (remember) state.history.push({ ...state.route, focus: rememberFocus(), scroll: mainEl.scrollTop });
   state.route = route;
   render();
   mainEl.scrollTop = 0;
 }
 
 function back() {
-  state.route = state.history.pop() || { page: "home" };
+  const { focus, scroll = 0, ...route } = state.history.pop() || { page: "home" };
+  state.route = route;
   render();
+  // Where the player was on that page
+  mainEl.scrollTop = scroll;
+  if (usingPad() && focus) {
+    document.activeElement?.blur();
+    restoreFocus(focus, true);
+  }
 }
 
 // ---------------------------------------------------------------- generated art

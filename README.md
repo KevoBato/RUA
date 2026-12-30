@@ -467,9 +467,13 @@ of what was tried is in the [release notes](https://github.com/KevoBato/RUA/rele
   Arcade Loader v0.51, KytyPS5 2026-12-04, Eden v0.2.1, Ryujinx 1.4.0,
   Eglantine daily-20261228, Lichii build-861), checked in a stand-in RetroBat
   folder without starting games.
-- Stremio v5.0.31 and Nuvio 0.1.45-beta: installing, opening full screen,
-  closing and uninstalling, started by RUA's launcher rather than from
-  EmulationStation.
+- Stremio v5.0.31 and Nuvio 0.1.45-beta: installing and uninstalling, opening
+  full screen from EmulationStation, and closing with Select + Start.
+- With a virtual Xbox 360 pad (2026-12-30): RUA's window, installing and
+  cancelling in it, Select + Start in Mario Kart World, Pokemon Violet, Crossy
+  Road, Groove Coaster 2 and Luigi's Mansion Arcade, and opening and closing
+  the Control Center over Mario Kart World.
+- The message for a game whose drive isn't connected.
 - Uninstalling Switch and Switch 2, which keeps games, and RUA updating itself.
 - Games started from EmulationStation, with real keys and firmware where they
   need them: Pokemon Violet (Eden; Ryujinx boots it too), Mario Kart World
@@ -483,14 +487,13 @@ of what was tried is in the [release notes](https://github.com/KevoBato/RUA/rele
 
 **Not checked yet**
 
-- RUA's window with a real pad, cancelling a real download, an update cut off
-  by a real power cut, and the message for a game that can't start.
-- Opening the Control Center with a pad, or over other emulators, exclusive
-  fullscreen or a second screen.
+- RUA's window with a pad in the hand rather than a virtual one, and an update
+  cut off by a real power cut.
+- The Control Center over other emulators, exclusive fullscreen or a second
+  screen.
 - Every button in game, the control options (dead zone, controller type...)
   with a pad, and most of Lichii's options.
-- Stremio and Nuvio opened from EmulationStation, with a pad, and playing a
-  video.
+- Moving around in Stremio and Nuvio with a pad, and playing a video.
 - Games in Open Arcade Loader v0.51, and its Linux games beyond a dry run.
 - Other pads, wheels and light guns, and RetroBat versions other than 8.4.1.
 

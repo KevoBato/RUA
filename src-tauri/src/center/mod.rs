@@ -17,7 +17,7 @@
 //! (`global.disable_controlcenter`), so the two never open together.
 
 #[cfg(windows)]
-mod overlay;
+pub(crate) mod overlay;
 pub mod panel;
 
 use std::collections::HashMap;

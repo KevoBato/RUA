@@ -295,12 +295,14 @@ pub fn eden_shortcuts(ini: &mut Ini, app: &str, options: &PadOptions) {
         }
     }
     // RetroBat's own Eden basics: quit without "are you sure?", hide the
-    // mouse, pause in the background, no NCA check pop-up
+    // mouse, pause in the background, no NCA check pop-up. And no "Update
+    // Available" one: a pad can't close it, and RUA does the updates
     for (section, key, default, value) in [
         ("UI", "confirmStop", "false", "2"),
         ("UI", "hideInactiveMouse", "true", "true"),
         ("UI", "pauseWhenInBackground", "false", "true"),
         ("System", "hide_nca_verification_popup", "false", "true"),
+        ("UI", "check_for_updates", "false", "false"),
     ] {
         ini.set(section, &format!("{key}\\default"), default);
         ini.set(section, key, value);
@@ -578,6 +580,7 @@ mod tests {
         assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Continue\\Pause%20Emulation\\Controller_KeySeq").unwrap(), "");
         assert_eq!(ini.get("UI", "Shortcuts\\Main%20Window\\Load%20File\\KeySeq").unwrap(), "", "Esc is Exit's");
         assert_eq!(ini.get("UI", "confirmStop").unwrap(), "2", "quits without asking");
+        assert_eq!(ini.get("UI", "check_for_updates").unwrap(), "false", "a pad can't close the update pop-up");
         std::fs::remove_dir_all(&d).ok();
     }
 

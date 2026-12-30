@@ -91,7 +91,7 @@ fn releases() -> Result<Vec<GithubRelease>, String> {
         .get(&format!("https://api.github.com/repos/{REPO}/releases?per_page=20"))
         .set("Accept", "application/vnd.github+json")
         .call()
-        .map_err(|e| e.to_string())?
+        .map_err(crate::install::github_error)?
         .into_json()
         .map_err(|e| e.to_string())
 }

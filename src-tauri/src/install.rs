@@ -334,6 +334,14 @@ pub fn pick_listed_file(
     })
 }
 
+/// GitHub answers only so many checks an hour from one connection.
+pub(crate) fn github_error(e: ureq::Error) -> String {
+    match e {
+        ureq::Error::Status(403 | 429, _) => "it has had too many checks from this connection, try again in an hour".into(),
+        e => e.to_string(),
+    }
+}
+
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .user_agent(USER_AGENT)
@@ -354,7 +362,7 @@ pub fn resolve(emulator: &EmulatorSpec) -> Result<ResolvedDownload, InstallError
                 .get(&url)
                 .set("Accept", "application/vnd.github+json")
                 .call()
-                .map_err(|e| gh(e.to_string()))?
+                .map_err(|e| gh(github_error(e)))?
                 .into_json()
                 .map_err(|e| gh(e.to_string()))?;
             pick_release(&emulator.id, source, &releases)
@@ -366,7 +374,7 @@ pub fn resolve(emulator: &EmulatorSpec) -> Result<ResolvedDownload, InstallError
                 .get(&format!("https://api.github.com/repos/{repo}/releases?per_page=10"))
                 .set("Accept", "application/vnd.github+json")
                 .call()
-                .map_err(|e| gh(e.to_string()))?
+                .map_err(|e| gh(github_error(e)))?
                 .into_json()
                 .map_err(|e| gh(e.to_string()))?;
             let template = source.url.clone().unwrap_or_default();

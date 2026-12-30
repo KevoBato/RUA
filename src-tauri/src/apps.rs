@@ -127,6 +127,10 @@ pub fn end_tree(root: u32) {
 /// would wait for them forever.
 const HIDDEN_MS: u64 = 4000;
 
+/// How long after its window opens an app is still put in front.
+#[cfg(windows)]
+const OPENING_MS: u64 = 8000;
+
 /// Looks after a running app until `closed`: makes its window full screen when
 /// it opens, and ends the app once its windows are gone.
 #[cfg(windows)]
@@ -134,8 +138,10 @@ pub fn look_after(root: u32, fullscreen: bool, closed: &dyn Fn() -> bool) {
     use std::time::{Duration, Instant};
     let mut done: Vec<isize> = Vec::new();
     let mut last_seen: Option<Instant> = None;
+    let mut opened: Option<Instant> = None;
     while !closed() {
-        let windows = win::main_windows(&tree(root, &crate::running::processes()));
+        let pids = tree(root, &crate::running::processes());
+        let windows = win::main_windows(&pids);
         if !windows.is_empty() {
             last_seen = Some(Instant::now());
         }
@@ -143,6 +149,13 @@ pub fn look_after(root: u32, fullscreen: bool, closed: &dyn Fn() -> bool) {
             for &w in &windows {
                 win::fill_screen(w);
                 done.push(w);
+            }
+        }
+        // Windows can refuse to put an app in front, or EmulationStation takes
+        // the keyboard back: ask again while the app is opening
+        if let Some(&w) = windows.first() {
+            if opened.get_or_insert_with(Instant::now).elapsed() < Duration::from_millis(OPENING_MS) && !win::in_front(&pids) {
+                win::bring_to_front(w);
             }
         }
         if last_seen.is_some_and(|t| t.elapsed() > Duration::from_millis(HIDDEN_MS)) {
@@ -208,8 +221,19 @@ mod win {
             SetWindowLongPtrW(hwnd, GWL_STYLE, style & !frame);
             let r = info.rcMonitor;
             let _ = SetWindowPos(hwnd, Some(HWND_TOP), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
-            let _ = SetForegroundWindow(hwnd);
         }
+    }
+
+    /// Whether one of `pids` has the keyboard.
+    pub fn in_front(pids: &[u32]) -> bool {
+        let mut owner = 0u32;
+        // SAFETY: plain Win32 calls
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut owner)) };
+        pids.contains(&owner)
+    }
+
+    pub fn bring_to_front(window: isize) {
+        crate::center::overlay::bring_to_front(HWND(window as *mut _));
     }
 }
 

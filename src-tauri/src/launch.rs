@@ -64,6 +64,10 @@ pub struct LaunchEntry {
 
 #[derive(Debug, Error)]
 pub enum LaunchError {
+    #[error("the game isn't there: {0}. If it's on another drive, connect that drive")]
+    GameGone(String),
+    #[error("there's no eboot.bin in {0}, so it isn't a complete PS5 game folder")]
+    NoEboot(String),
     #[error("usage: RUA.exe --launch -system <system> [-emulator <emulator>] [<ES players>] -rom <game>")]
     Usage,
     #[error("RUA.exe isn't in a RetroBat's emulators\\rua folder, and RUA_RETROBAT isn't set")]
@@ -190,6 +194,20 @@ pub fn game_file(rom: &str) -> String {
         .find(|m| m.is_file())
         .map(|m| m.display().to_string())
         .unwrap_or_else(|| rom.to_string())
+}
+
+/// Says what's wrong with a game the emulator couldn't open: some only close.
+fn check_game(rom: &str) -> Result<(), LaunchError> {
+    let path = std::path::Path::new(rom);
+    // Follows a link, so one to a drive that isn't connected counts as gone
+    if !path.exists() {
+        return Err(LaunchError::GameGone(rom.to_string()));
+    }
+    let ps5 = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ps5"));
+    if ps5 && path.is_dir() && game_file(rom) == rom {
+        return Err(LaunchError::NoEboot(rom.to_string()));
+    }
+    Ok(())
 }
 
 /// Works out what to run for `rom` with `emulator` (the default when empty
@@ -541,7 +559,7 @@ pub fn run_from_env() -> i32 {
     };
     let paths = RetroBatPaths::new(root);
     let result = parse_args(&args)
-        .and_then(|a| resolve(&paths, &a))
+        .and_then(|a| check_game(&a.rom).and_then(|_| resolve(&paths, &a)))
         .and_then(|launch| {
             let started = std::time::Instant::now();
             let ended = run(&launch);
@@ -556,7 +574,9 @@ pub fn run_from_env() -> i32 {
         Ok(code) => code,
         Err(e) => {
             log_error(&paths, &args, &e);
-            crate::notice::show(&format!("The game couldn't start: {e}.\n\nOpen RUA to check or reinstall the add-on."));
+            // Reinstalling doesn't bring back a missing game
+            let advice = if matches!(e, LaunchError::GameGone(_) | LaunchError::NoEboot(_)) { "" } else { "\n\nOpen RUA to check or reinstall the add-on." };
+            crate::notice::show(&format!("The game couldn't start: {e}.{advice}"));
             1
         }
     }
@@ -771,7 +791,11 @@ mod tests {
 
         let ps5 = d.join("Some Game.ps5");
         fs::create_dir_all(ps5.join("sce_module")).unwrap();
+        let rom = ps5.display().to_string();
+        assert!(matches!(check_game(&rom), Err(LaunchError::NoEboot(_))));
+        assert!(matches!(check_game(&format!("{rom}-gone")), Err(LaunchError::GameGone(_))));
         fs::write(ps5.join("sce_module").join("eboot.bin"), "e").unwrap();
+        assert!(check_game(&rom).is_ok());
         assert_eq!(game_file(&ps5.display().to_string()), ps5.join("sce_module").join("eboot.bin").display().to_string());
         fs::write(ps5.join("eboot.bin"), "e").unwrap();
         assert_eq!(game_file(&ps5.display().to_string()), ps5.join("eboot.bin").display().to_string());
